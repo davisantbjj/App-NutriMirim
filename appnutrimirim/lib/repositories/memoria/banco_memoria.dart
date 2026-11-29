@@ -37,6 +37,7 @@ class AlteracaoMemoria {
     required this.alteradoPor,
     required this.alteradoEm,
     required this.acao,
+    this.relatorioTextoAnterior,
   });
 
   /// `criancas` ou `avaliacoes`.
@@ -49,6 +50,7 @@ class AlteracaoMemoria {
 
   /// `edicao`, `desativacao`, `correcao` ou `exclusao`.
   final String acao;
+  final String? relatorioTextoAnterior;
 }
 
 /// Armazenamento em memória compartilhado pelos repositórios de crianças e de

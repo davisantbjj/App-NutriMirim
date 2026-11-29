@@ -10,9 +10,13 @@ import '../../data/oms_assets.dart';
 import '../../routes.dart';
 import '../../services/antropometria_oms.dart';
 import '../../services/relatorio_avaliacao.dart';
+import '../../services/relatorio_detalhado.dart';
+import '../../services/relatorio_pdf.dart';
+import '../../services/exportar_pdf.dart';
 import '../../services/resultado_nutricional.dart';
 import '../../services/validadores.dart';
 import '../../widgets/common.dart';
+import '../../widgets/acesso_correcao.dart';
 import '../../widgets/estado_assincrono.dart';
 
 /// TELA 06 — Registro e conferência das medidas, sem diagnóstico fictício.
@@ -22,12 +26,14 @@ class RegistroMedidasScreen extends StatefulWidget {
     this.crianca,
     this.carregarTabelas,
     this.compartilharTexto,
+    this.exportarArquivoPdf,
     this.avaliacao,
     this.repositorio,
   });
   final Crianca? crianca;
   final Future<TabelasOms> Function()? carregarTabelas;
   final Future<void> Function(String texto)? compartilharTexto;
+  final Future<void> Function(Uint8List bytes, String nome)? exportarArquivoPdf;
   final Avaliacao? avaliacao;
   final AvaliacaoRepository? repositorio;
 
@@ -54,6 +60,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
   ValidacaoAntropometrica? _resultado;
   Avaliacao? _avaliacaoInicial;
   bool _salvando = false;
+  bool _gerandoPdf = false;
   String? _erroSalvar;
   String? _novoId;
 
@@ -179,7 +186,9 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       );
       return;
     }
-    if (_carregando || _crianca == null || !_formKey.currentState!.validate()) {
+    if (_carregando ||
+        _crianca == null ||
+        _formKey.currentState?.validate() != true) {
       return;
     }
     setState(() {
@@ -191,7 +200,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       final tabelas = await (widget.carregarTabelas ?? carregarTabelasOms)();
       if (!mounted) return;
       // Revalida após o carregamento: o usuário pode ter editado os campos.
-      if (!_formKey.currentState!.validate()) return;
+      if (_formKey.currentState?.validate() != true) return;
       final resultado = tabelas.validar(
         sexo: _crianca!.sexo == Sexo.masculino
             ? SexoOms.masculino
@@ -222,7 +231,14 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
   }
 
   Future<void> _salvar(ResultadoNutricional resultado) async {
-    if (_salvando || _resultado == null || !_formKey.currentState!.validate()) {
+    final bloqueio = bloqueioCorrecao(_avaliacaoInicial);
+    if (bloqueio != null) {
+      setState(() => _erroSalvar = bloqueio);
+      return;
+    }
+    if (_salvando ||
+        _resultado == null ||
+        _formKey.currentState?.validate() != true) {
       return;
     }
     final repo = widget.repositorio ?? Repositorios.avaliacoes;
@@ -254,6 +270,17 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       profissionalId: inicial?.profissionalId,
       profissionalNome: inicial?.profissionalNome,
       profissionalPapel: inicial?.profissionalPapel,
+      relatorioTexto: gerarRelatorioDetalhado(
+        crianca: _crianca!,
+        nascimento: _nascimento!,
+        dataAvaliacao: _dataEscolhida!,
+        pesoKg: interpretarMedida(_peso.text)!,
+        alturaCm: interpretarMedida(_altura.text)!,
+        posicao: _posicao!,
+        edema: _edema!,
+        validacao: _resultado!,
+        profissional: Repositorios.sessao,
+      ),
     );
     setState(() {
       _salvando = true;
@@ -302,7 +329,17 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AcessoCorrecao(
+    avaliacao: _avaliacaoInicial,
+    builder: (context, bloqueio) => bloqueio == null
+        ? _conteudo(context)
+        : Scaffold(
+            appBar: const BackAppBar(title: 'Corrigir avaliação'),
+            body: MensagemCentro(bloqueio, icone: Icons.lock_outline),
+          ),
+  );
+
+  Widget _conteudo(BuildContext context) {
     final crianca = _crianca;
     if (_carregandoCrianca || _erroCrianca != null) {
       return Scaffold(
@@ -591,10 +628,76 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
               icon: const Icon(Icons.share_outlined),
               label: const Text('Compartilhar relatório'),
             ),
+            const SizedBox(height: 12),
+            Builder(
+              builder: (buttonContext) => OutlinedButton.icon(
+                onPressed: _gerandoPdf
+                    ? null
+                    : () => _gerarPdf(resultado, buttonContext),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(
+                  _gerandoPdf ? 'Gerando PDF...' : 'Gerar PDF detalhado',
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'O relatório em texto é guardado junto à avaliação ao salvar.',
+            ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _gerarPdf(
+    ValidacaoAntropometrica validacao,
+    BuildContext origem,
+  ) async {
+    if (_gerandoPdf ||
+        _crianca == null ||
+        _nascimento == null ||
+        _dataEscolhida == null ||
+        !_formKey.currentState!.validate()) {
+      return;
+    }
+    final box = origem.findRenderObject() as RenderBox?;
+    final rect = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _gerandoPdf = true);
+    try {
+      final data = _dataEscolhida!;
+      final nome =
+          'nutrimirim-avaliacao-${data.year}-${data.month.toString().padLeft(2, '0')}-${data.day.toString().padLeft(2, '0')}.pdf';
+      final bytes = await gerarRelatorioPdf(
+        crianca: _crianca!,
+        nascimento: _nascimento!,
+        dataAvaliacao: data,
+        pesoKg: interpretarMedida(_peso.text)!,
+        alturaCm: interpretarMedida(_altura.text)!,
+        posicao: _posicao!,
+        edema: _edema!,
+        validacao: validacao,
+        profissional: Repositorios.sessao,
+      );
+      if (!mounted) return;
+      if (widget.exportarArquivoPdf case final exportar?) {
+        await exportar(bytes, nome);
+      } else {
+        await exportarPdf(bytes, nome, origem: rect);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível gerar ou exportar o PDF. Tente novamente.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _gerandoPdf = false);
+    }
   }
 
   Future<void> _compartilharRelatorio(ValidacaoAntropometrica resultado) async {

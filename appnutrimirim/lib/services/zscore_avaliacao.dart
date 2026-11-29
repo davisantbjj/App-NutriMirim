@@ -1,4 +1,4 @@
-/// Z-score e percentil de uma avaliação já registrada, para a Curva (RF06).
+/// Z-score e percentil de uma avaliação registrada, para a ficha e a Curva.
 library;
 
 import 'dart:math' as math;
@@ -27,9 +27,10 @@ PosicaoMedicao posicaoDaAvaliacao(Avaliacao a, {int? idadeDias}) =>
 /// calculado no registro, com o edema observado). Senão, calcula pelas
 /// [tabelas] com o edema gravado. Registros antigos sem esse campo mantêm
 /// o comportamento anterior (sem edema).
-/// Nulo sem nascimento, fora da tabela ou com valor a conferir.
+/// Sem tabelas disponíveis, ainda permite exibir o indicador gravado.
+/// Nulo sem dados suficientes, fora da tabela ou com valor a conferir.
 double? zScoreDaAvaliacao(
-  TabelasOms tabelas,
+  TabelasOms? tabelas,
   Crianca c,
   Avaliacao a,
   IndicadorOms indicador,
@@ -39,7 +40,7 @@ double? zScoreDaAvaliacao(
   if (gravado != null) return gravado.zScore;
 
   final nascimento = c.nascimento;
-  if (nascimento == null) return null;
+  if (nascimento == null || tabelas == null) return null;
   final validacao = tabelas.validar(
     sexo: c.sexo == Sexo.feminino ? SexoOms.feminino : SexoOms.masculino,
     nascimento: nascimento,

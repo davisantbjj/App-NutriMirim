@@ -266,6 +266,7 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
       'indicadoresAnterior': antes['indicadores'],
       'desnutricaoAnterior': antes['desnutricao'],
       'edemaAnterior': antes['edema'],
+      'relatorioTextoAnterior': antes['relatorioTexto'],
     });
     return lote.commit();
   }

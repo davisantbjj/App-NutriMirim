@@ -50,6 +50,7 @@ class _FirestoreFalso implements FirebaseFirestore {
   bool pendentes = false;
   int terminados = 0;
   int limpezas = 0;
+  Object? erroLimpar;
 
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
@@ -63,7 +64,10 @@ class _FirestoreFalso implements FirebaseFirestore {
   Future<void> terminate() async => terminados++;
 
   @override
-  Future<void> clearPersistence() async => limpezas++;
+  Future<void> clearPersistence() async {
+    limpezas++;
+    if (erroLimpar != null) throw erroLimpar!;
+  }
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -343,10 +347,44 @@ void main() {
       expect(db.limpezas, 1);
     });
 
+    test('reinicia o cliente somente após encerrar e limpar o cache', () async {
+      var reiniciado = false;
+      final novo = _FirestoreFalso();
+      novo.docs['profissionais/u1'] = _perfil();
+      final s = SessaoServiceFirestore(
+        firestore: db,
+        reiniciarCliente: () async {
+          expect(db.terminados, 1);
+          expect(db.limpezas, 1);
+          expect(Repositorios.sessao, isNull);
+          reiniciado = true;
+        },
+      );
+      await s.desligar();
+      expect(reiniciado, isTrue);
+      // A página nova inicializa outro cliente, sem reutilizar o encerrado.
+      final sessaoNova = SessaoServiceFirestore(firestore: novo);
+      final perfil = await sessaoNova.carregar(usuario);
+      await sessaoNova.ligar(perfil);
+      expect(Repositorios.sessao?.uid, 'u1');
+      expect(novo.terminados, 0);
+    });
+
     test('registros pendentes: detecta pelo tempo limite', () async {
       expect(await servico.semRegistrosPendentes(), isTrue);
       db.pendentes = true;
       expect(await servico.semRegistrosPendentes(), isFalse);
+    });
+
+    test('não reinicia nem esconde falha ao apagar cache', () async {
+      db.erroLimpar = StateError('Falha simulada');
+      var reiniciado = false;
+      final s = SessaoServiceFirestore(
+        firestore: db,
+        reiniciarCliente: () async => reiniciado = true,
+      );
+      await expectLater(s.desligar(), throwsA(isA<AuthException>()));
+      expect(reiniciado, isFalse);
     });
   });
 

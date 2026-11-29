@@ -234,6 +234,7 @@ Map<String, Object?> avaliacaoCorrigivelParaMap(Avaliacao a) => {
   'indicadores': indicadoresParaMap(a.indicadores),
   'desnutricao': a.desnutricao,
   'edema': a.edema,
+  if (a.relatorioTexto != null) 'relatorioTexto': a.relatorioTexto,
   'versaoTabelaOms': a.versaoTabelaOms,
   'retornoSugerido': a.retornoSugerido == null
       ? null
@@ -282,6 +283,7 @@ Avaliacao avaliacaoDeMap(String id, Map<String, Object?> d) => Avaliacao(
   indicadores: indicadoresDeMap(d['indicadores']),
   desnutricao: _booleano(d['desnutricao']) ?? false,
   edema: _booleano(d['edema']),
+  relatorioTexto: _texto(d['relatorioTexto']),
   versaoTabelaOms: _texto(d['versaoTabelaOms']) ?? 'oms-2006',
   retornoSugerido: textoParaData(d['retornoSugerido']),
   excluida: _booleano(d['excluida']) ?? false,

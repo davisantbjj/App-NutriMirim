@@ -23,6 +23,9 @@ AuthService authService = AuthServiceMemoria();
 /// atribua outra `SessaoServiceMemoria(perfis: {...})`.
 SessaoService sessaoService = SessaoServiceMemoria();
 
+Future<void>? _encerramentoSessao;
+Future<void> aguardarEncerramentoSessao() async => await _encerramentoSessao;
+
 /// Depois do login (ou da sessão restaurada na Abertura): carrega
 /// `profissionais/{uid}` e liga os repositórios, antes de abrir o Início.
 ///
@@ -30,6 +33,7 @@ SessaoService sessaoService = SessaoServiceMemoria();
 /// do Firebase, para o app não ficar logado sem sessão, e relança a
 /// [AuthException] com a mensagem para o Login.
 Future<SessaoProfissional> iniciarSessao(UsuarioLogado usuario) async {
+  await aguardarEncerramentoSessao();
   final SessaoProfissional sessao;
   try {
     sessao = await sessaoService.carregar(usuario);
@@ -61,4 +65,8 @@ Future<void> sairDaConta() async {
 Future<bool> sincronizarSessao() => sessaoService.semRegistrosPendentes();
 
 /// Volta os repositórios à memória e apaga o cache do Firestore (LGPD).
-Future<void> desligarSessao() => sessaoService.desligar();
+Future<void> desligarSessao() {
+  final encerramento = sessaoService.desligar();
+  _encerramentoSessao = encerramento;
+  return encerramento;
+}

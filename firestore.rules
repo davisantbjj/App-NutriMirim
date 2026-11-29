@@ -411,7 +411,7 @@ service cloud.firestore {
             'profissionalPapel', 'microarea', 'data', 'pesoKg', 'alturaCm',
             'tipoMedida', 'situacao', 'indicadores',
             'desnutricao', 'versaoTabelaOms', 'retornoSugerido', 'excluida', 'edema',
-            'motivoExclusao', 'versao', 'criadoEm', 'atualizadoEm',
+            'relatorioTexto', 'motivoExclusao', 'versao', 'criadoEm', 'atualizadoEm',
             'alteradoPor', 'alteradoEm', 'motivoAlteracao'
           ])
           && texto(d.ubsId, 1, 60)
@@ -432,6 +432,7 @@ service cloud.firestore {
           && d.desnutricao is bool
           && (ausenteOuNulo(d, 'edema') || d.edema is bool)
           && texto(d.versaoTabelaOms, 1, 40)
+          && (!('relatorioTexto' in d) || texto(d.relatorioTexto, 1, 30000))
           && (ausenteOuNulo(d, 'retornoSugerido') || dataTexto(d.retornoSugerido))
           && d.excluida is bool
           && (d.excluida
@@ -452,28 +453,36 @@ service cloud.firestore {
 
       allow read: if master() || daMinhaUbs(resource.data.ubsId);
 
-      allow create: if daMinhaUbs(request.resource.data.ubsId)
-        && ubsAtiva(request.resource.data.ubsId)
-        && avaliacaoValida(request.resource.data)
-        && request.resource.data.keys().hasOnly([
+      // Reutiliza o perfil: o lote completo da tela excedia o limite de
+      // 1.000 expressões quando as mesmas verificações eram repetidas.
+      function novaAvaliacaoValida(d) {
+        let p = perfil();
+        return p.ativo == true
+        && (p.papel == 'master' || d.ubsId in p.ubsIds)
+        && ubsAtiva(d.ubsId)
+        && avaliacaoValida(d)
+        && d.keys().hasOnly([
             'ubsId', 'criancaId', 'profissionalId', 'profissionalNome',
             'profissionalPapel', 'microarea', 'data', 'pesoKg', 'alturaCm',
             'tipoMedida', 'situacao', 'indicadores',
             'desnutricao', 'versaoTabelaOms', 'retornoSugerido', 'excluida', 'edema',
-            'versao', 'criadoEm', 'atualizadoEm'
+            'relatorioTexto', 'versao', 'criadoEm', 'atualizadoEm'
           ])
-        && criancaAtivaDaUbs(request.resource.data.criancaId, request.resource.data.ubsId)
-        && request.resource.data.profissionalId == request.auth.uid
-        && request.resource.data.profissionalNome == perfil().nome
-        && (!('profissionalPapel' in request.resource.data)
-            || request.resource.data.profissionalPapel == perfil().papel)
-        && (ausenteOuNulo(request.resource.data, 'microarea')
-            || master()
-            || request.resource.data.microarea == perfil().get('microarea', null))
-        && request.resource.data.excluida == false
-        && request.resource.data.versao == 0
-        && request.resource.data.criadoEm == request.time
-        && request.resource.data.atualizadoEm == request.time;
+        && criancaAtivaDaUbs(d.criancaId, d.ubsId)
+        && d.profissionalId == request.auth.uid
+        && d.profissionalNome == p.nome
+        && (!('profissionalPapel' in d)
+            || d.profissionalPapel == p.papel)
+        && (ausenteOuNulo(d, 'microarea')
+            || p.papel == 'master'
+            || d.microarea == p.get('microarea', null))
+        && d.excluida == false
+        && d.versao == 0
+        && d.criadoEm == request.time
+        && d.atualizadoEm == request.time;
+      }
+
+      allow create: if logado() && novaAvaliacaoValida(request.resource.data);
 
       // Correção ou exclusão (RF14): só o autor, só até 15 min após
       // criadoEm (o master pode sempre). Exige versão +1, motivo e o log
@@ -489,7 +498,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'data', 'pesoKg', 'alturaCm', 'tipoMedida', 'situacao', 'indicadores',
             'desnutricao', 'versaoTabelaOms', 'retornoSugerido', 'excluida', 'edema',
-            'motivoExclusao', 'versao', 'atualizadoEm',
+            'relatorioTexto', 'motivoExclusao', 'versao', 'atualizadoEm',
             'alteradoPor', 'alteradoEm', 'motivoAlteracao'
           ])
         && avaliacaoValida(request.resource.data)
@@ -514,7 +523,7 @@ service cloud.firestore {
           return daMinhaUbs(antes.ubsId)
             && log.keys().hasOnly([
                 'alteradoPor', 'alteradoEm', 'motivo', 'versao', 'acao',
-                'edemaAnterior',
+                'edemaAnterior', 'relatorioTextoAnterior',
                 'pesoKgAnterior', 'alturaCmAnterior', 'dataAnterior',
                 'situacaoAnterior', 'indicadoresAnterior', 'desnutricaoAnterior'
               ])
@@ -541,6 +550,7 @@ service cloud.firestore {
             && log.dataAnterior == antes.data
             && log.situacaoAnterior == antes.situacao
             && log.get('edemaAnterior', null) == antes.get('edema', null)
+            && log.get('relatorioTextoAnterior', null) == antes.get('relatorioTexto', null)
             && log.indicadoresAnterior == antes.indicadores
             && log.desnutricaoAnterior == antes.desnutricao;
         }

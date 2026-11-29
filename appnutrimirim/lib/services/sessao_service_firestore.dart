@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../repositories/repositorios.dart';
 import 'auth_service.dart';
 import 'sessao_service.dart';
+import 'reiniciar_cliente.dart';
 
 /// [SessaoService] sobre o Cloud Firestore.
 ///
@@ -19,9 +20,12 @@ class SessaoServiceFirestore implements SessaoService {
     FirebaseFirestore? firestore,
     this.limiteCarregar = const Duration(seconds: 15),
     this.limitePendentes = const Duration(seconds: 5),
-  }) : _informado = firestore;
+    Future<void> Function()? reiniciarCliente,
+  }) : _informado = firestore,
+       _reiniciarCliente = reiniciarCliente ?? reiniciarClienteAposLogout;
 
   final FirebaseFirestore? _informado;
+  final Future<void> Function() _reiniciarCliente;
 
   /// Tempo máximo lendo o perfil.
   final Duration limiteCarregar;
@@ -29,7 +33,7 @@ class SessaoServiceFirestore implements SessaoService {
   /// Tempo máximo esperando as gravações pendentes chegarem ao servidor.
   final Duration limitePendentes;
 
-  // Lido a cada uso: depois do `terminate()` a instância é recriada.
+  // Na Web, terminate deixa este delegate inutilizável até recarregar a página.
   FirebaseFirestore get _db => _informado ?? FirebaseFirestore.instance;
 
   @override
@@ -102,10 +106,14 @@ class SessaoServiceFirestore implements SessaoService {
   Future<void> desligar() async {
     Repositorios.reiniciar();
     try {
-      await _db.terminate();
-      await _db.clearPersistence();
+      final db = _db;
+      await db.terminate();
+      await db.clearPersistence();
     } catch (_) {
-      // O logout já aconteceu; uma falha aqui não deve prender o usuário.
+      throw const AuthException(
+        'Não foi possível limpar a sessão. Feche o app e abra novamente.',
+      );
     }
+    await _reiniciarCliente();
   }
 }

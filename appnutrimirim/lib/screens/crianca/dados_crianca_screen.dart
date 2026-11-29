@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
+import '../../data/oms_assets.dart';
 import '../../routes.dart';
+import '../../services/antropometria_oms.dart';
+import '../../services/zscore_avaliacao.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_palette.dart';
 import '../../widgets/bottom_nav.dart';
@@ -10,8 +13,53 @@ import '../../widgets/estado_assincrono.dart';
 import '../../utils/formatters.dart';
 
 /// TELA 10 — Dados da criança.
-class DadosCriancaScreen extends StatelessWidget {
-  const DadosCriancaScreen({super.key});
+class DadosCriancaScreen extends StatefulWidget {
+  const DadosCriancaScreen({super.key, this.carregarTabelas});
+
+  final Future<TabelasOms> Function()? carregarTabelas;
+
+  @override
+  State<DadosCriancaScreen> createState() => _DadosCriancaScreenState();
+}
+
+class _DadosCriancaScreenState extends State<DadosCriancaScreen> {
+  TabelasOms? _tabelas;
+  bool _erroTabelas = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarTabelas();
+  }
+
+  Future<void> _carregarTabelas() async {
+    try {
+      final tabelas = await (widget.carregarTabelas ?? carregarTabelasOms)();
+      if (mounted) setState(() => _tabelas = tabelas);
+    } catch (_) {
+      if (mounted) setState(() => _erroTabelas = true);
+    }
+  }
+
+  String _descricaoIndicador(Crianca c, Avaliacao ultima, double? z) {
+    if (z != null) {
+      return 'Z-score e percentil de Peso/Idade (OMS 2006). '
+          'Classificação geral da avaliação.';
+    }
+    if (ultima.edema == true) {
+      return 'Z-score e percentil de Peso/Idade indisponíveis com edema.';
+    }
+    if (c.nascimento == null) {
+      return 'Data de nascimento não informada: não é possível calcular '
+          'z-score e percentil de Peso/Idade.';
+    }
+    if (_erroTabelas) {
+      return 'Não foi possível carregar as tabelas da OMS para calcular '
+          'z-score e percentil de Peso/Idade.';
+    }
+    if (_tabelas == null) return 'Carregando indicadores de Peso/Idade…';
+    return 'Z-score e percentil de Peso/Idade indisponíveis para estas medidas.';
+  }
 
   /// Sem argumento mostra a criança em destaque (`c0`); id inexistente mostra
   /// "Criança não encontrada".
@@ -37,6 +85,9 @@ class DadosCriancaScreen extends StatelessWidget {
     Avaliacao? ultima,
   ) {
     final r = c.responsavel;
+    final z = ultima == null
+        ? null
+        : zScoreDaAvaliacao(_tabelas, c, ultima, IndicadorOms.pesoIdade);
 
     return Scaffold(
       appBar: const BackAppBar(title: 'Dados da criança'),
@@ -103,21 +154,41 @@ class DadosCriancaScreen extends StatelessWidget {
           else
             LastEvaluationCard(
               data: formatarData(ultima.data),
+              idade: c.nascimento == null
+                  ? '—'
+                  : formatarIdade(c.nascimento!, hoje: ultima.data),
               peso: formatarPeso(ultima.pesoKg),
+              zScore: z == null ? '—' : formatarDecimal(z, casas: 2),
+              percentil: z == null ? '—' : formatarPercentil(z),
               situacao: ultima.situacao,
-              footer: TextButton(
-                onPressed: () => Navigator.pushNamed(
-                  context,
-                  Routes.historico,
-                  arguments: c.id,
-                ),
-                child: const Text(
-                  'Ver histórico',
-                  style: TextStyle(
-                    decoration: TextDecoration.underline,
-                    fontSize: 14,
+              footer: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      _descricaoIndicador(c, ultima, z),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.cores.textoSecundario,
+                      ),
+                    ),
                   ),
-                ),
+                  TextButton(
+                    onPressed: () => Navigator.pushNamed(
+                      context,
+                      Routes.historico,
+                      arguments: c.id,
+                    ),
+                    child: const Text(
+                      'Ver histórico',
+                      style: TextStyle(
+                        decoration: TextDecoration.underline,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           const SizedBox(height: 18),

@@ -6,6 +6,7 @@ import '../routes.dart';
 import '../theme/app_palette.dart';
 import '../widgets/bottom_nav.dart';
 import '../widgets/common.dart';
+import '../widgets/acesso_correcao.dart';
 import '../widgets/estado_assincrono.dart';
 import '../utils/formatters.dart';
 
@@ -137,16 +138,32 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                       ),
                     ),
                     StatusBadge(a.situacao, dense: true),
-                    IconButton(
-                      tooltip: 'Corrigir avaliação',
-                      icon: Icon(
-                        Icons.edit_outlined,
-                        color: context.cores.icone,
-                      ),
-                      onPressed: () => Navigator.pushNamed(
-                        context,
-                        Routes.registroMedidas,
-                        arguments: a,
+                    AcessoCorrecao(
+                      avaliacao: a,
+                      builder: (context, bloqueio) => IconButton(
+                        tooltip: bloqueio ?? 'Corrigir avaliação',
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          color: bloqueio == null
+                              ? context.cores.icone
+                              : context.cores.textoSecundario,
+                        ),
+                        onPressed: bloqueio != null
+                            ? null
+                            : () {
+                                final erro = bloqueioCorrecao(a);
+                                if (erro != null) {
+                                  ScaffoldMessenger.of(
+                                    context,
+                                  ).showSnackBar(SnackBar(content: Text(erro)));
+                                  return;
+                                }
+                                Navigator.pushNamed(
+                                  context,
+                                  Routes.registroMedidas,
+                                  arguments: a,
+                                );
+                              },
                       ),
                     ),
                     Icon(

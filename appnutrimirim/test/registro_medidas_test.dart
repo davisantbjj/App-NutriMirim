@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:appnutrimirim/data/models.dart';
 import 'package:appnutrimirim/data/oms_assets.dart';
@@ -78,6 +80,7 @@ void main() {
     WidgetTester t, {
     Future<TabelasOms> Function()? carregar,
     Future<void> Function(String texto)? compartilhar,
+    Future<void> Function(Uint8List bytes, String nome)? exportarPdf,
   }) async {
     t.view.physicalSize = const Size(800, 1400);
     t.view.devicePixelRatio = 1;
@@ -89,6 +92,7 @@ void main() {
           crianca: criancaTeste(),
           carregarTabelas: carregar ?? () async => tabelas,
           compartilharTexto: compartilhar,
+          exportarArquivoPdf: exportarPdf,
         ),
       ),
     );
@@ -98,6 +102,36 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: RegistroMedidasScreen()));
     expect(find.text('Selecionar criança'), findsOneWidget);
     expect(find.text('Validar medidas'), findsNothing);
+  });
+
+  testWidgets('botão PDF exporta arquivo e volta a ficar disponível', (
+    t,
+  ) async {
+    final recebido = Completer<void>();
+    await abrir(
+      t,
+      exportarPdf: (bytes, nome) async {
+        expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+        expect(
+          nome,
+          matches(RegExp(r'^nutrimirim-avaliacao-\d{4}-\d{2}-\d{2}\.pdf$')),
+        );
+        recebido.complete();
+      },
+    );
+    await preencher(t, peso: '10,2');
+    await validar(t);
+    await t.ensureVisible(find.text('Gerar PDF detalhado'));
+    await t.tap(find.text('Gerar PDF detalhado'));
+    await t.pumpAndSettle();
+    expect(recebido.isCompleted, isTrue);
+    final botao = find
+        .ancestor(
+          of: find.text('Gerar PDF detalhado'),
+          matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+        )
+        .first;
+    expect(t.widget<OutlinedButton>(botao).onPressed, isNotNull);
   });
   testWidgets('campos obrigatórios impedem validação', (t) async {
     await abrir(t);

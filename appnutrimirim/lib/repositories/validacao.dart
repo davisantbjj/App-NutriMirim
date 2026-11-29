@@ -113,6 +113,13 @@ void validarAvaliacao(Avaliacao a, DateTime agora) {
     }
   }
   final v = a.versaoTabelaOms;
+  final relatorio = a.relatorioTexto;
+  if (relatorio != null &&
+      (relatorio.trim().isEmpty || relatorio.length > 30000)) {
+    throw const DadosInvalidos(
+      'Relatório deve conter de 1 a 30.000 caracteres.',
+    );
+  }
   if (v.isEmpty || v.length > 40) {
     throw const DadosInvalidos('Versão da tabela OMS inválida.');
   }

@@ -854,3 +854,43 @@ describe('UBS desativada: só leitura, exceto para o master', () => {
     await assertSucceeds(corrigirAval('mestre', 'deX'));
   });
 });
+
+describe('avaliacoes: lote completo da tela dentro do limite de expressoes', () => {
+  it('salva os campos enviados pela tela com cadastro de hoje', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await updateDoc(doc(ctx.firestore(),'criancas/cA'), { nascimento:'2026-06-19', cadastradoEm:'2026-11-28' });
+    });
+    const d=db('ana');
+    const aval=novaAvaliacao('ubsA','cA','ana',{
+      data:Timestamp.fromDate(new Date('2026-11-25T03:00:00Z')),
+      pesoKg:6.79,alturaCm:63.3,tipoMedida:'deitado',edema:false,
+      situacao:'normal',profissionalPapel:'acs',microarea:'01',
+      retornoSugerido:'2026-12-19', relatorioTexto:'Relatório detalhado: peso 6,79 kg; comprimento 63,3 cm.',
+      indicadores:{pi:{zScore:-0.24,situacao:'normal'},ei:{zScore:-0.51,situacao:'normal'},pe:{zScore:0.17,situacao:'normal'},imci:{zScore:0.05,situacao:'normal'}}
+    });
+    const b=writeBatch(d);
+    b.set(doc(d,'avaliacoes/diagnostico'),aval);
+    b.update(doc(d,'criancas/cA'),{ultimaSituacao:'normal',ultimaAvaliacaoEm:aval.data,ultimaAvaliacaoId:'diagnostico',atualizadoEm:serverTimestamp()});
+    await assertSucceeds(b.commit());
+  });
+});
+describe('avaliacoes: relatorio textual protegido e auditado', () => {
+  it('aceita texto limitado e recusa tipo inválido, vazio e excessivo', async () => {
+    const ref = id => doc(db('ana'), 'avaliacoes', id);
+    await assertSucceeds(setDoc(ref('texto'), novaAvaliacao('ubsA','cA','ana', {relatorioTexto:'Relatório válido'})));
+    await assertFails(setDoc(ref('vazio'), novaAvaliacao('ubsA','cA','ana', {relatorioTexto:''})));
+    await assertFails(setDoc(ref('tipo'), novaAvaliacao('ubsA','cA','ana', {relatorioTexto:42})));
+    await assertFails(setDoc(ref('longo'), novaAvaliacao('ubsA','cA','ana', {relatorioTexto:'a'.repeat(30001)})));
+    await assertFails(getDoc(doc(db('bia'),'avaliacoes/texto')));
+  });
+  it('correção guarda a versão anterior exata do relatório no mesmo lote', async () => {
+    await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(),'avaliacoes/recente'),{relatorioTexto:'Relatório anterior'}));
+    await assertFails(corrigirAval('pedro','recente',{relatorioTexto:'Corrigido'}));
+    await assertFails(corrigirAval('pedro','recente',{relatorioTexto:'Corrigido'},{relatorioTextoAnterior:'Forjado'}));
+    await assertSucceeds(corrigirAval('pedro','recente',{relatorioTexto:'Corrigido'},{relatorioTextoAnterior:'Relatório anterior'}));
+    {
+      const salvo=await getDoc(doc(db('pedro'),'avaliacoes/recente'));
+      if(salvo.data().relatorioTexto!=='Corrigido') throw new Error('Texto não atualizado');
+    }
+  });
+});

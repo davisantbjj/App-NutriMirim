@@ -37,6 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _erro = null;
     });
     try {
+      await aguardarEncerramentoSessao();
       final usuario = await authService.entrar(
         email: _email.text,
         senha: _senha.text,

@@ -152,6 +152,7 @@ class Avaliacao {
     this.retornoSugerido,
     this.excluida = false,
     this.edema,
+    this.relatorioTexto,
   });
 
   /// Id da avaliação (vazio até ser registrada; use `novoId()` do repositório).
@@ -186,6 +187,9 @@ class Avaliacao {
   /// Nulo nos registros antigos: exige confirmação ao corrigir a medição.
   final bool? edema;
 
+  /// Snapshot do relatório no momento do registro/correção; nulo nos antigos.
+  final String? relatorioTexto;
+
   Avaliacao copyWith({
     String? id,
     String? criancaId,
@@ -208,6 +212,7 @@ class Avaliacao {
     bool limparRetornoSugerido = false,
     bool? excluida,
     bool? edema,
+    String? relatorioTexto,
   }) => Avaliacao(
     id: id ?? this.id,
     criancaId: criancaId ?? this.criancaId,
@@ -231,6 +236,7 @@ class Avaliacao {
         : (retornoSugerido ?? this.retornoSugerido),
     excluida: excluida ?? this.excluida,
     edema: edema ?? this.edema,
+    relatorioTexto: relatorioTexto ?? this.relatorioTexto,
   );
 }
 

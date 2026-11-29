@@ -111,11 +111,12 @@ class AvaliacaoRepositoryMemoria implements AvaliacaoRepository {
       indicadores: avaliacao.indicadores,
       desnutricao: avaliacao.desnutricao,
       edema: avaliacao.edema,
+      relatorioTexto: avaliacao.relatorioTexto,
       versaoTabelaOms: avaliacao.versaoTabelaOms,
       retornoSugerido: avaliacao.retornoSugerido,
       limparRetornoSugerido: avaliacao.retornoSugerido == null,
     );
-    _registrarAlteracao(atual.id, m, 'correcao');
+    _registrarAlteracao(atual.id, m, 'correcao', atual.relatorioTexto);
     banco.notificar();
   }
 
@@ -124,7 +125,7 @@ class AvaliacaoRepositoryMemoria implements AvaliacaoRepository {
     final m = validarMotivo(motivo);
     final atual = _paraAlterar(id);
     banco.avaliacoes[id] = atual.copyWith(excluida: true);
-    _registrarAlteracao(id, m, 'exclusao');
+    _registrarAlteracao(id, m, 'exclusao', atual.relatorioTexto);
     banco.notificar();
   }
 
@@ -144,7 +145,12 @@ class AvaliacaoRepositoryMemoria implements AvaliacaoRepository {
     return atual;
   }
 
-  void _registrarAlteracao(String id, String motivo, String acao) {
+  void _registrarAlteracao(
+    String id,
+    String motivo,
+    String acao,
+    String? textoAnterior,
+  ) {
     final versao = banco.proximaVersao(id);
     banco.versoes[id] = versao;
     banco.alteracoes.add(
@@ -156,6 +162,7 @@ class AvaliacaoRepositoryMemoria implements AvaliacaoRepository {
         alteradoPor: banco.usuario.uid,
         alteradoEm: banco.agora(),
         acao: acao,
+        relatorioTextoAnterior: textoAnterior,
       ),
     );
   }

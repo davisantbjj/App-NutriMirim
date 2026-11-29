@@ -242,7 +242,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
                     (_) => false,
                   );
                   // Com o Login aberto: memória de novo e cache apagado.
-                  await desligarSessao();
+                  try {
+                    await desligarSessao();
+                  } on AuthException {
+                    // A tela de Login também aguarda esse encerramento e
+                    // apresenta o erro antes de permitir outra autenticação.
+                  }
                 },
               ),
             ),

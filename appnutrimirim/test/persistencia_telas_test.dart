@@ -242,6 +242,8 @@ void main() {
       expect(a.edema, edema);
       expect(a.profissionalId, _autor.uid);
       expect(a.criadoEm, isNotNull);
+      expect(a.relatorioTexto, contains('Peso: 10,25 kg'));
+      expect(a.relatorioTexto, contains(_autor.nome));
       expect(
         a.indicadores.keys,
         unorderedEquals(edema ? ['ei'] : ['pi', 'ei', 'pe', 'imci']),
@@ -311,6 +313,7 @@ void main() {
       if (caso == 'autor' || caso == 'master') {
         final corrigida = banco.avaliacoes[a.id]!;
         expect(corrigida.pesoKg, 10.5);
+        expect(corrigida.relatorioTexto, contains('Peso: 10,5 kg'));
         expect(corrigida.profissionalId, _autor.uid);
         expect(corrigida.criadoEm, a.criadoEm);
         expect(corrigida.indicadores, hasLength(4));

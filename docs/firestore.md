@@ -138,6 +138,7 @@ Mapa `responsavel` (só estes campos, sem aninhar mais nada):
 | `indicadores` | map | sim | Chaves fixas `pi`, `ei`, `pe`, `imci` (peso/idade, estatura/idade, peso/estatura, IMC/idade); pelo menos uma presente. Cada uma é `{ zScore: number (-10 a 10), situacao: enum }`. |
 | `desnutricao` | bool | sim | Resultado de desnutrição (tela de Resultado). |
 | `versaoTabelaOms` | string (1 a 40) | sim | Versão das tabelas OMS usadas no cálculo (ex.: `oms-2006`). |
+| `relatorioTexto` | string (1 a 30.000) | não nos registros antigos | Relatório detalhado gerado com as medidas; salvo pela tela no mesmo lote da avaliação. |
 | `retornoSugerido` | string `aaaa-mm-dd` | não | Data de retorno sugerida (RF17). |
 | `excluida` | bool | sim | `true` = excluída logicamente (RF14). |
 | `motivoExclusao` | string (3 a 200) | só se `excluida` | Motivo da exclusão. Proibido quando `excluida` é `false`. |
@@ -197,7 +198,9 @@ Conferências do log: UBS do usuário; `versao` = antes + 1 e igual ao id; autor
 
 Log da **criança**: `alteradoPor`, `alteradoEm`, `motivo`, `versao`, `nomeAnterior` (string), `responsavelAnterior` (map ou `null`), `ativaAnterior` (bool), `nascimentoAnterior`, `bairroAnterior`, `enderecoAnterior` (valor anterior ou `null` se não existia) e `sexoAnterior`. Todos são conferidos com o documento real (`antes.get(campo, null)`).
 
-Log da **avaliação**: `alteradoPor`, `alteradoEm`, `motivo`, `versao`, `acao` (`correcao` ou `exclusao`), `pesoKgAnterior`, `alturaCmAnterior`, `dataAnterior`, `situacaoAnterior`, `indicadoresAnterior`, `desnutricaoAnterior`.
+Log da **avaliação**: `alteradoPor`, `alteradoEm`, `motivo`, `versao`, `acao` (`correcao` ou `exclusao`), `pesoKgAnterior`, `alturaCmAnterior`, `dataAnterior`, `situacaoAnterior`, `indicadoresAnterior`, `desnutricaoAnterior`, `edemaAnterior` e `relatorioTextoAnterior` (nulos/ausentes nos antigos). O relatório anterior deve coincidir com o documento antes da alteração; não pode ser omitido se já existia.
+
+**Relatório detalhado (28/11/2026):** `relatorioTexto` pode mudar durante uma correção autorizada, junto às medidas e à auditoria. Usa o mesmo resultado nutricional da tela, respeitando edema e indicadores indisponíveis. Gerar/baixar o PDF não grava no banco: a gravação do texto ocorre ao salvar a avaliação ou a correção. O PDF do formulário é identificado como prévia. As regras validam acesso, tamanho e histórico do texto; não certificam seu conteúdo clínico. O arquivo PDF não é enviado ao Storage.
 
 Quem lê: profissionais da UBS do documento principal e o master. `collectionGroup('alteracoes')` só para o master.
 
