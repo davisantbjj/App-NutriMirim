@@ -19,7 +19,7 @@ void main() {
     nascimento: DateTime(2026, 6, 15),
   );
 
-  RelatorioAvaliacao relatorio() {
+  RelatorioAvaliacao relatorio({bool edema = false}) {
     final avaliacao = Avaliacao(
       id: 'a1',
       criancaId: 'c1',
@@ -28,7 +28,7 @@ void main() {
       alturaCm: 66,
       situacao: Situacao.normal,
       tipoMedida: 'deitado',
-      edema: false,
+      edema: edema,
     );
     final validacao = validacaoDaAvaliacao(lerTabelas(), crianca, avaliacao)!;
     return montarRelatorioAvaliacao(
@@ -38,8 +38,31 @@ void main() {
       validacao: validacao,
       pesoKg: avaliacao.pesoKg,
       alturaCm: avaliacao.alturaCm,
+      edema: edema,
     );
   }
+
+  // Antes, com edema o relatório ignorava a desnutrição aguda grave e a
+  // classificação geral saía só pela estatura (ex.: "Estatura adequada").
+  test('com edema, a classificação geral é desnutrição aguda grave', () async {
+    final r = relatorio(edema: true);
+    expect(r.edema, isTrue);
+    expect(
+      r.texto,
+      contains('Classificação geral: ${RelatorioAvaliacao.diagnosticoEdema}.'),
+    );
+    final bytes = await gerarPdfRelatorio(
+      r,
+      geradoEm: DateTime(2026, 12, 1, 9, 30),
+    );
+    expect(latin1.decode(bytes.sublist(0, 5)), '%PDF-');
+  });
+
+  test('sem edema, a classificação geral continua pelo pior indicador', () {
+    final r = relatorio();
+    expect(r.edema, isFalse);
+    expect(r.texto, isNot(contains(RelatorioAvaliacao.diagnosticoEdema)));
+  });
 
   test('relatório traz medidas, idade, indicadores e classificação', () {
     final r = relatorio();

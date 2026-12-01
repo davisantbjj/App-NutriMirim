@@ -634,6 +634,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       validacao: resultado,
       pesoKg: interpretarMedida(_peso.text),
       alturaCm: interpretarMedida(_altura.text),
+      edema: _edema ?? false,
     );
 
     await abrirRelatorioPdf(

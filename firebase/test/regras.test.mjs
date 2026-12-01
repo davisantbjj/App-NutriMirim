@@ -598,6 +598,24 @@ describe('avaliacoes', () => {
     await assertSucceeds(b.commit());
   });
 
+  // Mesmo lote, com todos os campos que o app envia (avaliacoes_firestore.dart).
+  // Antes, a regra da criança revalidava o documento inteiro e o lote passava
+  // do limite de 1000 expressões por requisição.
+  it('cria com o payload completo do app e o resumo no mesmo lote', async () => {
+    const d = db('ana');
+    const b = writeBatch(d);
+    const aval = novaAvaliacao('ubsA', 'cA', 'ana', {
+      profissionalPapel: 'acs', microarea: '01', tipoMedida: 'em_pe',
+      edema: false, retornoSugerido: '2027-01-01',
+    });
+    b.set(doc(d, 'avaliacoes/n1'), aval);
+    b.update(doc(d, 'criancas/cA'), {
+      ultimaSituacao: 'atencao', ultimaAvaliacaoEm: aval.data, ultimaAvaliacaoId: 'n1',
+      atualizadoEm: serverTimestamp(),
+    });
+    await assertSucceeds(b.commit());
+  });
+
   it('não grava no mesmo lote um resumo diferente da avaliação criada', async () => {
     const d = db('ana');
     const b = writeBatch(d);
@@ -639,6 +657,20 @@ describe('avaliacoes', () => {
     });
     await assertFails(corrigirAval('pedro', 'comPapel', { profissionalPapel: 'acs' }));
     await assertSucceeds(corrigirAval('pedro', 'comPapel'));
+  });
+
+  // Correção + log de uma avaliação com todos os campos que o app grava.
+  // Antes, o update revalidava a avaliação inteira e o lote passava do
+  // limite de 1000 expressões por requisição.
+  it('corrige avaliação com o payload completo do app', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'avaliacoes/completa'), {
+        ...avaliacaoBase('ubsA', 'cA', 'pedro', minutosAtras(5)),
+        profissionalPapel: 'medico', microarea: '01', tipoMedida: 'em_pe',
+        edema: false, retornoSugerido: '2027-01-01',
+      });
+    });
+    await assertSucceeds(corrigirAval('pedro', 'completa', {}, { edemaAnterior: false }));
   });
 
   it('não cria para criança inativa nem em UBS inativa', async () => {

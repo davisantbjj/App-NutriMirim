@@ -84,7 +84,7 @@ Future<Uint8List> gerarPdfRelatorio(
         ]),
         pw.SizedBox(height: 14),
         _secao('Classificação geral'),
-        _classificacaoGeral(relatorio.classificacaoGeral),
+        _classificacaoGeral(relatorio),
         pw.SizedBox(height: 14),
         _secao('Indicadores (OMS 2006)'),
         _tabelaIndicadores(relatorio.indicadores),
@@ -188,30 +188,40 @@ pw.Widget _tabelaDados(List<(String, String)> linhas) => pw.Table(
   ],
 );
 
-pw.Widget _classificacaoGeral(ClassificacaoIndicador? c) {
+pw.Widget _classificacaoGeral(RelatorioAvaliacao relatorio) {
+  final c = relatorio.classificacaoGeral;
+  // Edema bilateral: desnutrição aguda grave, como no Resultado.
+  if (relatorio.edema) {
+    return _caixaClassificacao(
+      RelatorioAvaliacao.diagnosticoEdema,
+      Semaforo.vermelho,
+    );
+  }
   if (c == null) {
     return pw.Text(
       'Indisponível: nenhum z-score pôde ser calculado.',
       style: const pw.TextStyle(fontSize: 10, color: _textoSecundario),
     );
   }
-  return pw.Container(
-    width: double.infinity,
-    padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: pw.BoxDecoration(
-      color: _corFundo(c.semaforo),
-      borderRadius: pw.BorderRadius.circular(6),
-    ),
-    child: pw.Text(
-      c.diagnostico,
-      style: pw.TextStyle(
-        fontSize: 13,
-        fontWeight: pw.FontWeight.bold,
-        color: _corTexto(c.semaforo),
-      ),
-    ),
-  );
+  return _caixaClassificacao(c.diagnostico, c.semaforo);
 }
+
+pw.Widget _caixaClassificacao(String texto, Semaforo semaforo) => pw.Container(
+  width: double.infinity,
+  padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+  decoration: pw.BoxDecoration(
+    color: _corFundo(semaforo),
+    borderRadius: pw.BorderRadius.circular(6),
+  ),
+  child: pw.Text(
+    texto,
+    style: pw.TextStyle(
+      fontSize: 13,
+      fontWeight: pw.FontWeight.bold,
+      color: _corTexto(semaforo),
+    ),
+  ),
+);
 
 pw.Widget _tabelaIndicadores(List<IndicadorRelatorio> indicadores) => pw.Table(
   border: pw.TableBorder.all(color: _borda, width: .7),
