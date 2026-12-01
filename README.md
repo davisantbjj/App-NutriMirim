@@ -112,6 +112,20 @@ As tasks de cada integrante, o cronograma e o fluxo de branches estão detalhado
 | 3 | 25/11/2026 | Tasks difíceis do front-end e repositórios |
 | 4 | 01/12/2026 | Tasks difíceis do back-end, integração e entrega final do app |
 
+## Documentação (Unidade II)
+
+| Artefato | Arquivo |
+| --- | --- |
+| Diagrama de casos de uso | [`docs/casos-de-uso.md`](docs/casos-de-uso.md) |
+| Diagrama de classes (modelos de domínio) | [`docs/diagrama-de-classes.md`](docs/diagrama-de-classes.md) |
+| Modelagem do banco (coleções, regras e mapeamento Dart ↔ Firestore) | [`docs/firestore.md`](docs/firestore.md) |
+| Fluxo de navegação real | [`docs/fluxo-de-navegacao.md`](docs/fluxo-de-navegacao.md) |
+| Registro de uso de IA | [`docs/uso-de-ia.md`](docs/uso-de-ia.md) |
+| Escopo, EAP e sprints | [`docs/planejamento.md`](docs/planejamento.md) |
+| Requisitos, personas e estudo de caso | [`docs/requisitos.md`](docs/requisitos.md), [`docs/personas.md`](docs/personas.md), [`docs/estudo-de-caso.md`](docs/estudo-de-caso.md) |
+| Protótipos de baixa e alta fidelidade | [`docs/prototipoBaixaFidelidade.pdf`](docs/prototipoBaixaFidelidade.pdf), [`docs/prototipoAltaFidelidade.pdf`](docs/prototipoAltaFidelidade.pdf) |
+| Histórico de prompts e decisões | [`CONTEXTO_IA.md`](CONTEXTO_IA.md) |
+
 ## Como rodar o aplicativo
 
 Dentro da pasta `appnutrimirim/`:
