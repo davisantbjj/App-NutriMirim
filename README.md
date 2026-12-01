@@ -128,6 +128,14 @@ As tasks de cada integrante, o cronograma e o fluxo de branches estão detalhado
 
 ## Como rodar o aplicativo
 
+No Windows, para abrir o emulador Android e executar o app, rode na raiz do repositório:
+
+```powershell
+.\rodar.cmd
+```
+
+Também é possível abrir `rodar.cmd` com dois cliques. O comando aguarda o Android iniciar e usa o emulador `Medium_Phone_API_37.0`; para outro dispositivo, passe `-Avd NOME_DO_EMULADOR`. Os caminhos dos SDKs vêm de `appnutrimirim/android/local.properties`, com preferência pela instalação local do Flutter 3.35.3 em `%TEMP%\nutrimirim-flutter-3.35.3`, quando disponível. Use `.\rodar.cmd -Verificar` para conferir a configuração sem iniciar o app.
+
 Dentro da pasta `appnutrimirim/`:
 
 ```bash
