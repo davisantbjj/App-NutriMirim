@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -6,10 +8,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
 import 'firebase_options.dart';
+import 'services/conexao.dart';
 import 'services/firebase_auth_service.dart';
 import 'services/sessao_service_firestore.dart';
 import 'routes.dart';
 import 'theme/app_theme.dart';
+import 'widgets/aviso_conexao.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +34,8 @@ Future<void> main() async {
   // à memória e apaga o cache.
   authService = FirebaseAuthService();
   sessaoService = SessaoServiceFirestore();
+  // Aviso de "sem internet" no topo das telas (widgets/aviso_conexao.dart).
+  unawaited(iniciarMonitorConexao());
   runApp(const NutriMirimApp());
 }
 
@@ -50,6 +56,7 @@ class NutriMirimApp extends StatelessWidget {
         initialRoute: Routes.splash,
         onGenerateRoute: Routes.gerar,
         onGenerateInitialRoutes: Routes.gerarIniciais,
+        builder: (context, child) => AvisoConexao(child: child!),
       ),
     );
   }

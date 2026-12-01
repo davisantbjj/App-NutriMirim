@@ -35,6 +35,15 @@ class _CadastroCriancaScreenState extends State<CadastroCriancaScreen> {
   final _sexoKey = GlobalKey<FormFieldState<Sexo>>();
   DateTime? _dataNascimento;
   bool _salvando = false;
+
+  /// Depois da 1ª tentativa de salvar, cada campo revalida ao ser editado:
+  /// o erro some assim que o campo é corrigido (antes só ao salvar de novo).
+  bool _tentouEnviar = false;
+
+  void _marcarTentativa() {
+    if (!_tentouEnviar) setState(() => _tentouEnviar = true);
+  }
+
   String? _erroSalvar;
   String? _novoId;
   String? _ubsId;
@@ -158,6 +167,7 @@ class _CadastroCriancaScreenState extends State<CadastroCriancaScreen> {
   }
 
   Future<void> _salvar() async {
+    _marcarTentativa();
     if (_salvando || !_formKey.currentState!.validate()) return;
     final inicial = _criancaInicial;
     final sessao = Repositorios.sessao;
@@ -253,6 +263,9 @@ class _CadastroCriancaScreenState extends State<CadastroCriancaScreen> {
         absorbing: _salvando || _criancaInicial?.ativa == false,
         child: Form(
           key: _formKey,
+          autovalidateMode: _tentouEnviar
+              ? AutovalidateMode.onUserInteraction
+              : AutovalidateMode.disabled,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             children: [

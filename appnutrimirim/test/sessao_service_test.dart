@@ -333,6 +333,18 @@ void main() {
       );
     });
 
+    test('desligar recarrega a página depois de apagar o cache', () async {
+      // No navegador a instância encerrada não volta a funcionar: sem
+      // recarregar, o login seguinte falhava ao ler o perfil.
+      final ordem = <String>[];
+      final s = SessaoServiceFirestore(
+        firestore: db,
+        recarregar: () => ordem.add('recarregou:${db.limpezas}'),
+      );
+      await s.desligar();
+      expect(ordem, ['recarregou:1']);
+    });
+
     test('desligar volta à memória e apaga o cache', () async {
       db.docs['profissionais/u1'] = _perfil();
       await servico.ligar(await servico.carregar(usuario));

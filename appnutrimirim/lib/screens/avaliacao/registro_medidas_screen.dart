@@ -55,6 +55,15 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
   ValidacaoAntropometrica? _resultado;
   Avaliacao? _avaliacaoInicial;
   bool _salvando = false;
+
+  /// Depois da 1ª tentativa de salvar, cada campo revalida ao ser editado:
+  /// o erro some assim que o campo é corrigido (antes só ao salvar de novo).
+  bool _tentouEnviar = false;
+
+  void _marcarTentativa() {
+    if (!_tentouEnviar) setState(() => _tentouEnviar = true);
+  }
+
   String? _erroSalvar;
   String? _novoId;
 
@@ -180,6 +189,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       );
       return;
     }
+    _marcarTentativa();
     if (_carregando || _crianca == null || !_formKey.currentState!.validate()) {
       return;
     }
@@ -344,6 +354,9 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
               absorbing: _salvando,
               child: Form(
                 key: _formKey,
+                autovalidateMode: _tentouEnviar
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
                 child: ListView(
                   padding: const EdgeInsets.all(24),
                   children: [

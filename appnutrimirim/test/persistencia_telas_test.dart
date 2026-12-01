@@ -146,6 +146,22 @@ void main() {
     );
   }
 
+  testWidgets('erro do campo some ao corrigir, sem salvar de novo', (t) async {
+    await _abrir(
+      t,
+      CadastroCriancaScreen(repositorio: _CadastroControlado(banco)),
+    );
+    await _tocar(t, 'Salvar e Continuar');
+    expect(find.text('Campo obrigatório'), findsWidgets);
+    final antes = find.text('Campo obrigatório').evaluate().length;
+
+    await t.ensureVisible(campo('Nome completo'));
+    await t.enterText(campo('Nome completo'), 'Criança Teste');
+    await t.pump();
+    // Só o erro do nome sumiu; os outros campos vazios continuam marcados.
+    expect(find.text('Campo obrigatório').evaluate().length, antes - 1);
+  });
+
   testWidgets('cadastro aguarda confirmação e impede duplo envio', (t) async {
     final repo = _CadastroControlado(banco)..pendente = Completer<void>();
     await _abrir(t, CadastroCriancaScreen(repositorio: repo));

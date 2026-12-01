@@ -279,6 +279,29 @@ void main() {
       expect(find.text('—', skipOffstage: false), findsWidgets);
     });
 
+    testWidgets('em tela larga o gráfico não passa de 420 de altura', (
+      t,
+    ) async {
+      await _ir(
+        t,
+        CurvaCrescimentoScreen(carregarTabelas: () async => tabelas),
+        args: 'c0',
+      );
+      final grafico = find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint &&
+            w.painter.runtimeType.toString() == '_GrowthChartPainter',
+      );
+      final celular = t.getSize(grafico).height;
+
+      t.view.physicalSize = const Size(4200, 2400); // 1400 dp de largura
+      await t.pumpAndSettle();
+      final largo = t.getSize(grafico);
+      expect(largo.width, greaterThan(1000));
+      expect(largo.height, 420);
+      expect(celular, lessThan(420)); // no celular continua proporcional
+    });
+
     testWidgets('Gerar relatório compartilha a última avaliação', (t) async {
       String? relatorio;
       await _ir(

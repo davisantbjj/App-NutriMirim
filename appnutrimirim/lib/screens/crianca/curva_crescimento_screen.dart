@@ -50,6 +50,9 @@ const _labelsMeses = {
 
 String _meses(int m) => m == 1 ? '1 mês' : '$m meses';
 
+/// Altura máxima do gráfico, sem contar o acréscimo da fonte grande.
+const _alturaMaximaGrafico = 420.0;
+
 /// TELA 08 — Curva de Crescimento.
 ///
 /// Recebe a criança pela rota: o `id` (recomendado) ou o objeto [Crianca].
@@ -314,8 +317,12 @@ class _CurvaCrescimentoScreenState extends State<CurvaCrescimentoScreen> {
                   builder: (context, box) {
                     // Com fonte maior, o gráfico cresce para caber os rótulos.
                     final escala = textScaler.scale(12) / 12;
+                    // Em tela larga (tablet, navegador) a altura para em
+                    // [_alturaMaximaGrafico], para o resumo caber sem rolar
+                    // várias telas. No celular nada muda.
                     final altura =
-                        box.maxWidth / .95 + math.max(0.0, escala - 1) * 80;
+                        math.min(box.maxWidth / .95, _alturaMaximaGrafico) +
+                        math.max(0.0, escala - 1) * 80;
                     return Semantics(
                       label: [
                         spec.title,

@@ -194,5 +194,57 @@ void main() {
       expect(find.text('Ana Teste'), findsNothing);
       expect(t.takeException(), isNull);
     });
+
+    testWidgets('mostra quem fez a avaliação e o papel', (t) async {
+      Repositorios.usarMemoria(
+        comMock: false,
+        usuario: const UsuarioAtual(
+          uid: 'u1',
+          nome: 'Ana Souza',
+          papel: PapelProfissional.acs,
+        ),
+      );
+      await Repositorios.criancas.cadastrar(_crianca('a1', 'Ana Teste'));
+      await Repositorios.avaliacoes.registrar(
+        _avaliacao('a1', DateTime(2026, 3, 10)),
+      );
+      await _abrir(t);
+      expect(find.text('Ana Souza · ACS'), findsOneWidget);
+      expect(find.text('Pendente de envio'), findsNothing);
+    });
+
+    testWidgets('avaliação ainda não enviada mostra "Pendente de envio"', (
+      t,
+    ) async {
+      final banco = Repositorios.usarMemoria(comMock: false);
+      await Repositorios.criancas.cadastrar(_crianca('a1', 'Ana Teste'));
+      final a = await Repositorios.avaliacoes.registrar(
+        _avaliacao('a1', DateTime(2026, 3, 10)),
+      );
+      // Como o Firestore marca (hasPendingWrites) sem rede.
+      banco.avaliacoes[a.id] = banco.avaliacoes[a.id]!.copyWith(
+        pendenteEnvio: true,
+      );
+      await _abrir(t);
+      expect(find.text('Pendente de envio'), findsOneWidget);
+    });
+
+    test('autor sem papel (avaliação antiga) mostra só o nome', () {
+      final a = _avaliacao('a1', DateTime(2026, 3, 10));
+      expect(autorDaAvaliacao(a), isNull);
+      expect(
+        autorDaAvaliacao(a.copyWith(profissionalNome: 'Bruno Teste')),
+        'Bruno Teste',
+      );
+      expect(
+        autorDaAvaliacao(
+          a.copyWith(
+            profissionalNome: 'Bruno Teste',
+            profissionalPapel: PapelProfissional.medico,
+          ),
+        ),
+        'Bruno Teste · Médico(a)',
+      );
+    });
   });
 }

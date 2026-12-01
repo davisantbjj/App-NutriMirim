@@ -152,6 +152,7 @@ class Avaliacao {
     this.retornoSugerido,
     this.excluida = false,
     this.edema,
+    this.pendenteEnvio = false,
   });
 
   /// Id da avaliação (vazio até ser registrada; use `novoId()` do repositório).
@@ -186,6 +187,10 @@ class Avaliacao {
   /// Nulo nos registros antigos: exige confirmação ao corrigir a medição.
   final bool? edema;
 
+  /// Gravada no aparelho e ainda não confirmada pelo servidor (sem rede).
+  /// Vem do Firestore (`hasPendingWrites`); não é gravada no banco.
+  final bool pendenteEnvio;
+
   Avaliacao copyWith({
     String? id,
     String? criancaId,
@@ -208,6 +213,7 @@ class Avaliacao {
     bool limparRetornoSugerido = false,
     bool? excluida,
     bool? edema,
+    bool? pendenteEnvio,
   }) => Avaliacao(
     id: id ?? this.id,
     criancaId: criancaId ?? this.criancaId,
@@ -231,6 +237,7 @@ class Avaliacao {
         : (retornoSugerido ?? this.retornoSugerido),
     excluida: excluida ?? this.excluida,
     edema: edema ?? this.edema,
+    pendenteEnvio: pendenteEnvio ?? this.pendenteEnvio,
   );
 }
 

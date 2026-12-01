@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../repositories/firestore/offline.dart';
 import '../repositories/repositorios.dart';
 import 'auth_service.dart';
+import 'recarregar_pagina.dart';
 import 'sessao_service.dart';
 
 /// [SessaoService] sobre o Cloud Firestore.
@@ -15,12 +16,15 @@ import 'sessao_service.dart';
 ///   já entrou antes no aparelho continua conseguindo abrir o app.
 /// - `desligar` faz `terminate()` e `clearPersistence()`: o cache offline
 ///   guarda nome, CPF e endereço de crianças e responsáveis e não pode ficar
-///   para a próxima conta do aparelho.
+///   para a próxima conta do aparelho. No navegador, depois disso recarrega
+///   a página (`recarregar_pagina.dart`): lá a instância encerrada não volta
+///   a funcionar e o próximo login falharia.
 class SessaoServiceFirestore implements SessaoService {
   SessaoServiceFirestore({
     FirebaseFirestore? firestore,
     this.limiteCarregar = const Duration(seconds: 15),
     this.limitePendentes = const Duration(seconds: 5),
+    this.recarregar = recarregarPaginaWeb,
   }) : _informado = firestore;
 
   final FirebaseFirestore? _informado;
@@ -30,6 +34,10 @@ class SessaoServiceFirestore implements SessaoService {
 
   /// Tempo máximo esperando as gravações pendentes chegarem ao servidor.
   final Duration limitePendentes;
+
+  /// Chamado no fim do [desligar]. Recarrega a página no navegador e não faz
+  /// nada no celular; os testes trocam por um contador.
+  final void Function() recarregar;
 
   // Lido a cada uso: depois do `terminate()` a instância é recriada.
   FirebaseFirestore get _db => _informado ?? FirebaseFirestore.instance;
@@ -114,5 +122,7 @@ class SessaoServiceFirestore implements SessaoService {
     } catch (_) {
       // O logout já aconteceu; uma falha aqui não deve prender o usuário.
     }
+    gravacoesNaoConfirmadas.value = 0;
+    recarregar();
   }
 }

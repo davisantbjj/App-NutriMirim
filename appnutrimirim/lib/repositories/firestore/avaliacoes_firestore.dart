@@ -59,7 +59,10 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
   }
 
   Avaliacao _converter(DocumentSnapshot<Map<String, dynamic>> doc) =>
-      avaliacaoDeMap(doc.id, doc.data()!);
+      avaliacaoDeMap(
+        doc.id,
+        doc.data()!,
+      ).copyWith(pendenteEnvio: doc.metadata.hasPendingWrites);
 
   List<Avaliacao> _lista(QuerySnapshot<Map<String, dynamic>> s) =>
       s.docs.map(_converter).toList();
@@ -78,7 +81,8 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
     return q
         .orderBy('data', descending: true)
         .limit(limiteHistorico)
-        .snapshots()
+        // Metadados: o selo "Pendente de envio" some quando o servidor confirma.
+        .snapshots(includeMetadataChanges: true)
         .map(_lista)
         .handleError(traduzirErro);
   }
@@ -87,7 +91,10 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
   Stream<List<Avaliacao>> observarDe(String criancaId) {
     final q = _daCrianca(criancaId);
     if (q == null) return Stream.value(const []);
-    return q.snapshots().map(_lista).handleError(traduzirErro);
+    return q
+        .snapshots(includeMetadataChanges: true)
+        .map(_lista)
+        .handleError(traduzirErro);
   }
 
   @override
