@@ -8,7 +8,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import 'recuperacao_layout.dart';
 
-/// TELA 02A — Recuperação de senha: informar e-mail ou telefone.
+/// TELA 02A — Recuperação de senha: informar o e-mail.
 class RecuperarEmailScreen extends StatefulWidget {
   const RecuperarEmailScreen({super.key});
 
@@ -52,7 +52,7 @@ class _RecuperarEmailScreenState extends State<RecuperarEmailScreen> {
       child: RecuperacaoLayout(
         children: [
           Text(
-            'Digite seu e-mail ou número de telefone para redefinir a senha!',
+            'Digite o e-mail da sua conta para redefinir a senha.',
             style: TextStyle(
               color: context.cores.textoSecundario,
               fontSize: 15,
@@ -60,13 +60,12 @@ class _RecuperarEmailScreenState extends State<RecuperarEmailScreen> {
           ),
           const SizedBox(height: 14),
           LabeledField(
-            hint: 'E-mail ou telefone',
+            hint: 'Digite seu e-mail',
             required: true,
             icon: Icons.mail_outline,
             controller: _email,
             keyboardType: TextInputType.emailAddress,
-            // O Firebase só envia o link por e-mail (o telefone fica para
-            // quando houver login por SMS).
+            // O Firebase só envia o link por e-mail.
             validator: (v) {
               if (v == null || v.trim().isEmpty) return 'Campo obrigatório';
               if (!emailValido(v)) return 'Informe o e-mail cadastrado';

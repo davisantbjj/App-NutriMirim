@@ -5,6 +5,7 @@ import 'package:appnutrimirim/data/oms_assets.dart';
 import 'package:appnutrimirim/screens/avaliacao/registro_medidas_screen.dart';
 import 'package:appnutrimirim/screens/crianca/dados_crianca_screen.dart';
 import 'package:appnutrimirim/services/antropometria_oms.dart';
+import 'package:appnutrimirim/services/relatorio_avaliacao.dart';
 import 'package:appnutrimirim/routes.dart';
 import 'package:appnutrimirim/theme/app_theme.dart';
 import 'package:appnutrimirim/widgets/common.dart';
@@ -77,7 +78,7 @@ void main() {
   Future<void> abrir(
     WidgetTester t, {
     Future<TabelasOms> Function()? carregar,
-    Future<void> Function(String texto)? compartilhar,
+    Future<void> Function(RelatorioAvaliacao relatorio)? compartilhar,
   }) async {
     t.view.physicalSize = const Size(800, 1400);
     t.view.devicePixelRatio = 1;
@@ -88,7 +89,7 @@ void main() {
         home: RegistroMedidasScreen(
           crianca: criancaTeste(),
           carregarTabelas: carregar ?? () async => tabelas,
-          compartilharTexto: compartilhar,
+          abrirRelatorio: compartilhar,
         ),
       ),
     );
@@ -129,12 +130,12 @@ void main() {
     t,
   ) async {
     String? relatorio;
-    await abrir(t, compartilhar: (texto) async => relatorio = texto);
+    await abrir(t, compartilhar: (r) async => relatorio = r.texto);
     await preencher(t);
     await validar(t);
 
-    await t.ensureVisible(find.text('Compartilhar relatório'));
-    await t.tap(find.text('Compartilhar relatório'));
+    await t.ensureVisible(find.text('Gerar relatório (PDF)'));
+    await t.tap(find.text('Gerar relatório (PDF)'));
     await t.pumpAndSettle();
 
     expect(relatorio, contains('Criança: Criança teste'));

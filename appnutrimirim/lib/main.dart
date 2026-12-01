@@ -1,4 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -13,6 +15,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Projeto Firebase "app-nutrimirim" (gerado pelo `flutterfire configure`).
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (kIsWeb) {
+    // No navegador o cache offline vem desligado (só memória): um registro
+    // feito sem rede se perderia ao recarregar a página. No Android/iOS já
+    // vem ligado. Várias abas dividem o mesmo cache.
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+      webPersistentTabManager: WebPersistentMultipleTabManager(),
+    );
+  }
   // Os dados vêm de `Repositorios` (lib/repositories/repositorios.dart), que
   // começa na memória. Depois do login, `iniciarSessao` (app_state.dart) lê
   // `profissionais/{uid}` e liga o Firestore; ao sair, `desligarSessao` volta

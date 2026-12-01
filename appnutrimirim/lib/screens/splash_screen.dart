@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../data/oms_assets.dart';
 import '../routes.dart';
 import '../services/auth_service.dart';
 import '../theme/app_palette.dart';
@@ -22,6 +23,11 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
+    // Baixa as tabelas da OMS já na abertura, enquanto há rede. No navegador
+    // elas só chegam por download; se ficassem para a primeira validação,
+    // uma avaliação feita offline não conseguiria calcular os z-scores.
+    // Falhar aqui não impede nada: a validação tenta de novo depois.
+    unawaited(carregarTabelasOms().then((_) {}, onError: (_) {}));
     _timer = Timer(const Duration(milliseconds: 2500), _goToLogin);
   }
 

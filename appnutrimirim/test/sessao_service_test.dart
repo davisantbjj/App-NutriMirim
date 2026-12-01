@@ -48,6 +48,7 @@ class _FirestoreFalso implements FirebaseFirestore {
   final docs = <String, Map<String, dynamic>>{};
   final erros = <String, Object>{};
   bool pendentes = false;
+  Object? erroPendentes;
   int terminados = 0;
   int limpezas = 0;
 
@@ -56,8 +57,10 @@ class _FirestoreFalso implements FirebaseFirestore {
       _Colecao(this, path);
 
   @override
-  Future<void> waitForPendingWrites() =>
-      pendentes ? Completer<void>().future : Future.value();
+  Future<void> waitForPendingWrites() {
+    if (erroPendentes case final erro?) return Future.error(erro);
+    return pendentes ? Completer<void>().future : Future.value();
+  }
 
   @override
   Future<void> terminate() async => terminados++;
@@ -346,6 +349,16 @@ void main() {
     test('registros pendentes: detecta pelo tempo limite', () async {
       expect(await servico.semRegistrosPendentes(), isTrue);
       db.pendentes = true;
+      expect(await servico.semRegistrosPendentes(), isFalse);
+    });
+
+    test('registros pendentes: erro ao conferir conta como pendente', () async {
+      // Antes o erro era tratado como "tudo enviado", e o Perfil mostrava
+      // "Dados sincronizados" offline com uma edição ainda na fila.
+      db.erroPendentes = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'unavailable',
+      );
       expect(await servico.semRegistrosPendentes(), isFalse);
     });
   });

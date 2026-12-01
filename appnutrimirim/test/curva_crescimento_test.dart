@@ -10,6 +10,7 @@ import 'package:appnutrimirim/screens/crianca/curva_crescimento_screen.dart';
 import 'package:appnutrimirim/services/antropometria_oms.dart';
 import 'package:appnutrimirim/services/zscore_avaliacao.dart';
 import 'package:appnutrimirim/theme/app_theme.dart';
+import 'package:appnutrimirim/utils/formatters.dart';
 
 /// Abre [w] em 360 dp de largura, com [args] na rota e a fonte em [escala].
 Future<void> _ir(
@@ -276,6 +277,64 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('—', skipOffstage: false), findsWidgets);
+    });
+
+    testWidgets('Gerar relatório compartilha a última avaliação', (t) async {
+      String? relatorio;
+      await _ir(
+        t,
+        CurvaCrescimentoScreen(
+          carregarTabelas: () async => tabelas,
+          abrirRelatorio: (r) async => relatorio = r.texto,
+        ),
+        args: 'c0',
+      );
+      final c = MockData.criancaDestaque;
+      final a = MockData.ultimaAvaliacaoDe(c.id)!;
+      await t.ensureVisible(find.text('Gerar relatório'));
+      // Tira o botão de trás da barra inferior.
+      await t.drag(find.byType(ListView), const Offset(0, -300));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Gerar relatório'));
+      await t.pumpAndSettle();
+
+      expect(relatorio, isNotNull);
+      expect(relatorio, contains('Criança: ${c.nome}'));
+      expect(relatorio, contains('Data da avaliação: ${formatarData(a.data)}'));
+      expect(relatorio, contains('Peso: ${formatarPeso(a.pesoKg)}'));
+      final z = zScoreDaAvaliacao(tabelas, c, a, IndicadorOms.pesoIdade)!;
+      expect(
+        relatorio,
+        contains('Peso para idade: z = ${formatarDecimal(z, casas: 2)}'),
+      );
+      // Antes o botão só mostrava "Relatório gerado." sem gerar nada.
+      expect(find.text('Relatório gerado.'), findsNothing);
+    });
+
+    testWidgets('Gerar relatório sem as tabelas OMS avisa e não compartilha', (
+      t,
+    ) async {
+      String? relatorio;
+      await _ir(
+        t,
+        CurvaCrescimentoScreen(
+          carregarTabelas: () async => throw Exception(),
+          abrirRelatorio: (r) async => relatorio = r.texto,
+        ),
+        args: 'c0',
+      );
+      await t.ensureVisible(find.text('Gerar relatório'));
+      // Tira o botão de trás da barra inferior.
+      await t.drag(find.byType(ListView), const Offset(0, -300));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Gerar relatório'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 750));
+      expect(relatorio, isNull);
+      expect(
+        find.textContaining('Não foi possível carregar as referências OMS'),
+        findsOneWidget,
+      );
     });
   });
 }

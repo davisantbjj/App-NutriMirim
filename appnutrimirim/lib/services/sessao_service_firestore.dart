@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../repositories/repositorios.dart';
 import 'auth_service.dart';
@@ -92,9 +93,12 @@ class SessaoServiceFirestore implements SessaoService {
       return true;
     } on TimeoutException {
       return false;
-    } catch (_) {
-      // Sem como conferir (ex.: instância já encerrada): não bloqueia a saída.
-      return true;
+    } catch (e) {
+      // Sem como conferir, não dá para garantir que tudo foi enviado. Dizer
+      // "sincronizado" aqui deixaria o logout apagar o cache com registros
+      // ainda pendentes, então o erro conta como pendente.
+      debugPrint('Falha ao conferir registros pendentes: $e');
+      return false;
     }
   }
 
