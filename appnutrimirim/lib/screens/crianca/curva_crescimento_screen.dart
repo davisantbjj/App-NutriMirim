@@ -7,6 +7,8 @@ import '../../data/curvas_referencia.dart';
 import '../../data/models.dart';
 import '../../data/oms_assets.dart';
 import '../../services/antropometria_oms.dart';
+import '../../services/relatorio_avaliacao.dart';
+import '../../services/relatorio_impressao.dart';
 import '../../services/zscore_avaliacao.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_palette.dart';
@@ -48,6 +50,9 @@ const _labelsMeses = {
 
 String _meses(int m) => m == 1 ? '1 mês' : '$m meses';
 
+/// Altura máxima do gráfico, sem contar o acréscimo da fonte grande.
+const _alturaMaximaGrafico = 420.0;
+
 /// TELA 08 — Curva de Crescimento.
 ///
 /// Recebe a criança pela rota: o `id` (recomendado) ou o objeto [Crianca].
@@ -55,9 +60,16 @@ String _meses(int m) => m == 1 ? '1 mês' : '$m meses';
 /// repositórios. As linhas de referência e o z-score saem das tabelas LMS da
 /// OMS 2006 ([carregarTabelas], por padrão os assets do app).
 class CurvaCrescimentoScreen extends StatefulWidget {
-  const CurvaCrescimentoScreen({super.key, this.carregarTabelas});
+  const CurvaCrescimentoScreen({
+    super.key,
+    this.carregarTabelas,
+    this.abrirRelatorio,
+  });
 
   final Future<TabelasOms> Function()? carregarTabelas;
+
+  /// Substitui a tela de impressão do PDF nos testes.
+  final Future<void> Function(RelatorioAvaliacao relatorio)? abrirRelatorio;
 
   @override
   State<CurvaCrescimentoScreen> createState() => _CurvaCrescimentoScreenState();
@@ -188,6 +200,49 @@ class _CurvaCrescimentoScreenState extends State<CurvaCrescimentoScreen> {
     );
   }
 
+  /// Relatório da última avaliação (o mesmo texto do Registro de Medidas),
+  /// aberto no compartilhamento do sistema.
+  Future<void> _gerarRelatorio(
+    BuildContext context,
+    Crianca c,
+    Avaliacao? ultima,
+  ) async {
+    void avisar(String m) =>
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    if (ultima == null) {
+      avisar('Registre uma avaliação para gerar o relatório.');
+      return;
+    }
+    final tabelas = _tabelas;
+    if (tabelas == null) {
+      avisar(
+        _erroTabelas
+            ? 'Não foi possível carregar as referências OMS. Conecte-se à '
+                  'internet e tente novamente.'
+            : 'Carregando as referências OMS. Tente de novo em instantes.',
+      );
+      return;
+    }
+    final nascimento = c.nascimento;
+    final validacao = validacaoDaAvaliacao(tabelas, c, ultima);
+    if (nascimento == null || validacao == null) {
+      avisar('Informe a data de nascimento da criança para gerar o relatório.');
+      return;
+    }
+    await abrirRelatorioPdf(
+      context,
+      montarRelatorioAvaliacao(
+        crianca: c,
+        nascimento: nascimento,
+        dataAvaliacao: ultima.data,
+        validacao: validacao,
+        pesoKg: ultima.pesoKg,
+        alturaCm: ultima.alturaCm,
+      ),
+      abrirRelatorio: widget.abrirRelatorio,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return CriancaComAvaliacoes(
@@ -262,8 +317,12 @@ class _CurvaCrescimentoScreenState extends State<CurvaCrescimentoScreen> {
                   builder: (context, box) {
                     // Com fonte maior, o gráfico cresce para caber os rótulos.
                     final escala = textScaler.scale(12) / 12;
+                    // Em tela larga (tablet, navegador) a altura para em
+                    // [_alturaMaximaGrafico], para o resumo caber sem rolar
+                    // várias telas. No celular nada muda.
                     final altura =
-                        box.maxWidth / .95 + math.max(0.0, escala - 1) * 80;
+                        math.min(box.maxWidth / .95, _alturaMaximaGrafico) +
+                        math.max(0.0, escala - 1) * 80;
                     return Semantics(
                       label: [
                         spec.title,
@@ -343,9 +402,7 @@ class _CurvaCrescimentoScreenState extends State<CurvaCrescimentoScreen> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            onPressed: () => ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Relatório gerado.'))),
+            onPressed: () => _gerarRelatorio(context, c, ultima),
             child: const Text('Gerar relatório'),
           ),
         ],

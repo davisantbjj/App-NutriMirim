@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../repositories/repositorios.dart';
 import '../routes.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/bottom_nav.dart';
 import '../widgets/common.dart';
@@ -133,6 +134,15 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                               fontSize: 12,
                             ),
                           ),
+                          if (autorDaAvaliacao(a) case final autor?)
+                            Text(
+                              autor,
+                              style: TextStyle(
+                                color: context.cores.textoSecundario,
+                                fontSize: 12,
+                              ),
+                            ),
+                          if (a.pendenteEnvio) const _PendenteEnvio(),
                         ],
                       ),
                     ),
@@ -162,6 +172,45 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
       ),
     );
   }
+}
+
+/// Quem registrou: "Ana Souza · ACS". Sem papel (avaliações anteriores a
+/// 26/11/2026), só o nome; sem nome, nulo.
+String? autorDaAvaliacao(Avaliacao a) {
+  final nome = a.profissionalNome?.trim();
+  if (nome == null || nome.isEmpty) return null;
+  final papel = a.profissionalPapel;
+  return papel == null ? nome : '$nome · ${papel.sigla}';
+}
+
+/// Selo da avaliação salva no aparelho e ainda não enviada ao servidor.
+class _PendenteEnvio extends StatelessWidget {
+  const _PendenteEnvio();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(top: 4),
+    child: Row(
+      children: [
+        Icon(
+          Icons.cloud_upload_outlined,
+          size: 16,
+          color: AppColors.statusAttentionText,
+        ),
+        SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            'Pendente de envio',
+            style: TextStyle(
+              color: AppColors.statusAttentionText,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Nome da criança no item do histórico. Se ela não está entre as ativas

@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../data/models.dart';
 import '../../repositories/repositorios.dart';
@@ -10,6 +8,7 @@ import '../../data/oms_assets.dart';
 import '../../routes.dart';
 import '../../services/antropometria_oms.dart';
 import '../../services/relatorio_avaliacao.dart';
+import '../../services/relatorio_impressao.dart';
 import '../../services/resultado_nutricional.dart';
 import '../../services/validadores.dart';
 import '../../widgets/common.dart';
@@ -21,13 +20,15 @@ class RegistroMedidasScreen extends StatefulWidget {
     super.key,
     this.crianca,
     this.carregarTabelas,
-    this.compartilharTexto,
+    this.abrirRelatorio,
     this.avaliacao,
     this.repositorio,
   });
   final Crianca? crianca;
   final Future<TabelasOms> Function()? carregarTabelas;
-  final Future<void> Function(String texto)? compartilharTexto;
+
+  /// Substitui a tela de impressão do PDF nos testes.
+  final Future<void> Function(RelatorioAvaliacao relatorio)? abrirRelatorio;
   final Avaliacao? avaliacao;
   final AvaliacaoRepository? repositorio;
 
@@ -54,6 +55,15 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
   ValidacaoAntropometrica? _resultado;
   Avaliacao? _avaliacaoInicial;
   bool _salvando = false;
+
+  /// Depois da 1ª tentativa de salvar, cada campo revalida ao ser editado:
+  /// o erro some assim que o campo é corrigido (antes só ao salvar de novo).
+  bool _tentouEnviar = false;
+
+  void _marcarTentativa() {
+    if (!_tentouEnviar) setState(() => _tentouEnviar = true);
+  }
+
   String? _erroSalvar;
   String? _novoId;
 
@@ -179,6 +189,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       );
       return;
     }
+    _marcarTentativa();
     if (_carregando || _crianca == null || !_formKey.currentState!.validate()) {
       return;
     }
@@ -213,7 +224,8 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       if (mounted) {
         setState(
           () => _erroCarregamento =
-              'Não foi possível carregar as referências OMS. Tente novamente.',
+              'Não foi possível carregar as referências OMS. Conecte-se à '
+              'internet uma vez e tente novamente.',
         );
       }
     } finally {
@@ -272,7 +284,9 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            inicial == null
+            Repositorios.haGravacoesPendentes
+                ? mensagemSalvoNoAparelho
+                : inicial == null
                 ? 'Avaliação salva.'
                 : 'Correção salva com histórico da alteração.',
           ),
@@ -340,6 +354,9 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
               absorbing: _salvando,
               child: Form(
                 key: _formKey,
+                autovalidateMode: _tentouEnviar
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
                 child: ListView(
                   padding: const EdgeInsets.all(24),
                   children: [
@@ -561,7 +578,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
                 ),
               if (_salvando)
                 const Text(
-                  'Aguardando confirmação do salvamento. Sem conexão, o envio aguarda a rede.',
+                  'Salvando. Sem internet, os dados ficam no aparelho e são enviados depois.',
                 ),
               ElevatedButton.icon(
                 onPressed: _salvando ? null : () => _salvar(nutricional),
@@ -587,9 +604,9 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
               const SizedBox(height: 12),
             ],
             OutlinedButton.icon(
-              onPressed: () => _compartilharRelatorio(resultado),
-              icon: const Icon(Icons.share_outlined),
-              label: const Text('Compartilhar relatório'),
+              onPressed: () => _gerarRelatorio(resultado),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Gerar relatório (PDF)'),
             ),
           ],
         ),
@@ -597,7 +614,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
     );
   }
 
-  Future<void> _compartilharRelatorio(ValidacaoAntropometrica resultado) async {
+  Future<void> _gerarRelatorio(ValidacaoAntropometrica resultado) async {
     final crianca = _crianca;
     final nascimento = _nascimento;
     final dataAvaliacao = _dataEscolhida;
@@ -610,48 +627,19 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       return;
     }
 
-    final texto = gerarRelatorioAvaliacao(
+    final relatorio = montarRelatorioAvaliacao(
       crianca: crianca,
       nascimento: nascimento,
       dataAvaliacao: dataAvaliacao,
       validacao: resultado,
+      pesoKg: interpretarMedida(_peso.text),
+      alturaCm: interpretarMedida(_altura.text),
     );
 
-    try {
-      final compartilhar = widget.compartilharTexto;
-      if (compartilhar != null) {
-        await compartilhar(texto);
-        return;
-      }
-
-      final resultadoCompartilhamento = await SharePlus.instance.share(
-        ShareParams(
-          text: texto,
-          subject: 'Relatório NutriMirim - ${crianca.nome}',
-        ),
-      );
-      if (resultadoCompartilhamento.status == ShareResultStatus.unavailable &&
-          mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('O compartilhamento não está disponível.'),
-          ),
-        );
-      }
-    } on PlatformException {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível compartilhar o relatório.'),
-        ),
-      );
-    } on MissingPluginException {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('O compartilhamento não está disponível.'),
-        ),
-      );
-    }
+    await abrirRelatorioPdf(
+      context,
+      relatorio,
+      abrirRelatorio: widget.abrirRelatorio,
+    );
   }
 }

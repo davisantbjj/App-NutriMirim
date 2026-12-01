@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
+import '../repositories/firestore/offline.dart';
 import '../repositories/repositorios.dart';
 import 'auth_service.dart';
+import 'recarregar_pagina.dart';
 import 'sessao_service.dart';
 
 /// [SessaoService] sobre o Cloud Firestore.
@@ -13,12 +16,15 @@ import 'sessao_service.dart';
 ///   já entrou antes no aparelho continua conseguindo abrir o app.
 /// - `desligar` faz `terminate()` e `clearPersistence()`: o cache offline
 ///   guarda nome, CPF e endereço de crianças e responsáveis e não pode ficar
-///   para a próxima conta do aparelho.
+///   para a próxima conta do aparelho. No navegador, depois disso recarrega
+///   a página (`recarregar_pagina.dart`): lá a instância encerrada não volta
+///   a funcionar e o próximo login falharia.
 class SessaoServiceFirestore implements SessaoService {
   SessaoServiceFirestore({
     FirebaseFirestore? firestore,
     this.limiteCarregar = const Duration(seconds: 15),
     this.limitePendentes = const Duration(seconds: 5),
+    this.recarregar = recarregarPaginaWeb,
   }) : _informado = firestore;
 
   final FirebaseFirestore? _informado;
@@ -29,6 +35,10 @@ class SessaoServiceFirestore implements SessaoService {
   /// Tempo máximo esperando as gravações pendentes chegarem ao servidor.
   final Duration limitePendentes;
 
+  /// Chamado no fim do [desligar]. Recarrega a página no navegador e não faz
+  /// nada no celular; os testes trocam por um contador.
+  final void Function() recarregar;
+
   // Lido a cada uso: depois do `terminate()` a instância é recriada.
   FirebaseFirestore get _db => _informado ?? FirebaseFirestore.instance;
 
@@ -36,11 +46,10 @@ class SessaoServiceFirestore implements SessaoService {
   Future<SessaoProfissional> carregar(UsuarioLogado usuario) async {
     final Map<String, dynamic>? perfil;
     try {
-      final doc = await _db
-          .collection('profissionais')
-          .doc(usuario.uid)
-          .get()
-          .timeout(limiteCarregar);
+      // Offline, lê o perfil do cache sem esperar o servidor (~10 s).
+      final doc = await lerDocumento(
+        _db.collection('profissionais').doc(usuario.uid),
+      ).timeout(limiteCarregar);
       perfil = doc.data();
     } on FirebaseException catch (e) {
       // As regras deixam ler o próprio perfil; negado = conta sem acesso.
@@ -65,11 +74,14 @@ class SessaoServiceFirestore implements SessaoService {
   Future<Map<String, String>> _nomesUbs(SessaoProfissional sessao) async {
     try {
       final docs = sessao.master
-          ? (await _db.collection('ubs').get().timeout(limiteCarregar)).docs
+          ? (await lerConsulta(
+              _db.collection('ubs'),
+            ).timeout(limiteCarregar)).docs
           : await Future.wait(
               sessao.ubsIds.map(
-                (id) =>
-                    _db.collection('ubs').doc(id).get().timeout(limiteCarregar),
+                (id) => lerDocumento(
+                  _db.collection('ubs').doc(id),
+                ).timeout(limiteCarregar),
               ),
             );
       return {
@@ -92,9 +104,12 @@ class SessaoServiceFirestore implements SessaoService {
       return true;
     } on TimeoutException {
       return false;
-    } catch (_) {
-      // Sem como conferir (ex.: instância já encerrada): não bloqueia a saída.
-      return true;
+    } catch (e) {
+      // Sem como conferir, não dá para garantir que tudo foi enviado. Dizer
+      // "sincronizado" aqui deixaria o logout apagar o cache com registros
+      // ainda pendentes, então o erro conta como pendente.
+      debugPrint('Falha ao conferir registros pendentes: $e');
+      return false;
     }
   }
 
@@ -107,5 +122,7 @@ class SessaoServiceFirestore implements SessaoService {
     } catch (_) {
       // O logout já aconteceu; uma falha aqui não deve prender o usuário.
     }
+    gravacoesNaoConfirmadas.value = 0;
+    recarregar();
   }
 }

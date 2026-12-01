@@ -10,6 +10,7 @@ import 'package:appnutrimirim/screens/crianca/dados_crianca_screen.dart';
 import 'package:appnutrimirim/screens/crianca/lista_criancas_screen.dart';
 import 'package:appnutrimirim/screens/perfil_screen.dart';
 import 'package:appnutrimirim/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 double _contraste(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
@@ -114,6 +115,7 @@ void main() {
   });
 
   testWidgets('Perfil mostra e executa o botão de sincronização', (t) async {
+    SharedPreferences.setMockInitialValues({});
     await _ir(t, const PerfilScreen());
 
     expect(find.text('Última sincronização'), findsOneWidget);
@@ -124,6 +126,19 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('Dados sincronizados.'), findsOneWidget);
+    expect(find.text('Ainda não sincronizado'), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys(), isNotEmpty);
+  });
+
+  testWidgets('Perfil lembra a última sincronização ao reabrir', (t) async {
+    // Antes voltava para "Ainda não sincronizado" toda vez.
+    SharedPreferences.setMockInitialValues({
+      'nutrimirim.ultimaSincronizacao.${Repositorios.sessao?.uid ?? 'local'}':
+          DateTime(2026, 11, 30, 22, 19).toIso8601String(),
+    });
+    await _ir(t, const PerfilScreen());
+    expect(find.text('30/11/2026 às 22:19'), findsOneWidget);
     expect(find.text('Ainda não sincronizado'), findsNothing);
   });
 

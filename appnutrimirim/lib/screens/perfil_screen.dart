@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../routes.dart';
 import '../services/auth_service.dart';
+import '../services/ultima_sincronizacao.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../repositories/repositorios.dart';
@@ -23,6 +24,21 @@ class _PerfilScreenState extends State<PerfilScreen> {
   bool _sincronizando = false;
   String? _ultimaSync;
 
+  String get _uid => Repositorios.sessao?.uid ?? 'local';
+
+  @override
+  void initState() {
+    super.initState();
+    _lerUltimaSync();
+  }
+
+  /// A data fica guardada no aparelho e volta ao reabrir o app.
+  Future<void> _lerUltimaSync() async {
+    final quando = await lerUltimaSincronizacao(_uid);
+    if (quando == null || !mounted || _ultimaSync != null) return;
+    setState(() => _ultimaSync = formatarDataHora(quando));
+  }
+
   Future<void> _sincronizar() async {
     if (_sincronizando) return;
     setState(() => _sincronizando = true);
@@ -31,7 +47,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
     setState(() {
       _sincronizando = false;
       if (sincronizado) {
-        _ultimaSync = formatarDataHora(DateTime.now());
+        final agora = DateTime.now();
+        _ultimaSync = formatarDataHora(agora);
+        gravarUltimaSincronizacao(_uid, agora);
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(

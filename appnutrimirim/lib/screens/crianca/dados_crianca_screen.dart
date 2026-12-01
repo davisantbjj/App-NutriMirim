@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
+import '../../data/oms_assets.dart';
 import '../../routes.dart';
+import '../../services/antropometria_oms.dart';
+import '../../services/zscore_avaliacao.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_palette.dart';
 import '../../widgets/bottom_nav.dart';
@@ -11,7 +14,11 @@ import '../../utils/formatters.dart';
 
 /// TELA 10 — Dados da criança.
 class DadosCriancaScreen extends StatelessWidget {
-  const DadosCriancaScreen({super.key});
+  const DadosCriancaScreen({super.key, this.carregarTabelas});
+
+  /// Tabelas da OMS para o z-score do card (por padrão os assets do app,
+  /// já carregados na Abertura).
+  final Future<TabelasOms> Function()? carregarTabelas;
 
   /// Sem argumento mostra a criança em destaque (`c0`); id inexistente mostra
   /// "Criança não encontrada".
@@ -26,6 +33,54 @@ class DadosCriancaScreen extends StatelessWidget {
         arg,
         c,
         avaliacoes.isEmpty ? null : avaliacoes.first,
+      ),
+    );
+  }
+
+  /// Card da última avaliação com idade, z-score e percentil de Peso/Idade
+  /// (o mesmo da 1ª aba da Curva). Sem as tabelas, sem nascimento ou com
+  /// medida a conferir, o z-score fica "—".
+  Widget _ultimaAvaliacao(
+    BuildContext context,
+    Crianca c,
+    Avaliacao ultima,
+    TabelasOms? tabelas,
+  ) {
+    final nascimento = c.nascimento;
+    final z = tabelas == null
+        ? null
+        : zScoreDaAvaliacao(tabelas, c, ultima, IndicadorOms.pesoIdade);
+    return LastEvaluationCard(
+      data: formatarData(ultima.data),
+      idade: nascimento == null
+          ? '—'
+          : formatarIdade(nascimento, hoje: ultima.data),
+      peso: formatarPeso(ultima.pesoKg),
+      zScore: z == null ? '—' : formatarDecimal(z, casas: 2),
+      percentil: z == null ? '—' : formatarPercentil(z),
+      situacao: ultima.situacao,
+      footer: Column(
+        children: [
+          Text(
+            'Z-score e percentil de Peso/Idade (OMS 2006).',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.cores.textoSecundario,
+              fontSize: 12,
+            ),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.pushNamed(context, Routes.historico, arguments: c.id),
+            child: const Text(
+              'Ver histórico',
+              style: TextStyle(
+                decoration: TextDecoration.underline,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -101,24 +156,10 @@ class DadosCriancaScreen extends StatelessWidget {
               ),
             )
           else
-            LastEvaluationCard(
-              data: formatarData(ultima.data),
-              peso: formatarPeso(ultima.pesoKg),
-              situacao: ultima.situacao,
-              footer: TextButton(
-                onPressed: () => Navigator.pushNamed(
-                  context,
-                  Routes.historico,
-                  arguments: c.id,
-                ),
-                child: const Text(
-                  'Ver histórico',
-                  style: TextStyle(
-                    decoration: TextDecoration.underline,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
+            FutureBuilder<TabelasOms>(
+              future: (carregarTabelas ?? carregarTabelasOms)(),
+              builder: (context, tabelas) =>
+                  _ultimaAvaliacao(context, c, ultima, tabelas.data),
             ),
           const SizedBox(height: 18),
           _ArrowButton(
