@@ -201,6 +201,12 @@ class _CadastroCriancaScreenState extends State<CadastroCriancaScreen> {
       }
       concluido = true;
       if (!mounted) return;
+      if (Repositorios.haGravacoesPendentes) {
+        // Sem rede: o cadastro já está no aparelho e o fluxo continua.
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text(mensagemSalvoNoAparelho)));
+      }
       if (inicial == null) {
         Navigator.pushReplacementNamed(
           context,
@@ -413,7 +419,7 @@ class _CadastroCriancaScreenState extends State<CadastroCriancaScreen> {
                 const Padding(
                   padding: EdgeInsets.only(top: 16),
                   child: Text(
-                    'Aguardando confirmação do salvamento. Sem conexão, o envio aguarda a rede.',
+                    'Salvando. Sem internet, os dados ficam no aparelho e são enviados depois.',
                   ),
                 ),
               const SizedBox(height: 24),

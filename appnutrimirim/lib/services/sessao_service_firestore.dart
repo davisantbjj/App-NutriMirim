@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../repositories/firestore/offline.dart';
 import '../repositories/repositorios.dart';
 import 'auth_service.dart';
 import 'sessao_service.dart';
@@ -37,11 +38,10 @@ class SessaoServiceFirestore implements SessaoService {
   Future<SessaoProfissional> carregar(UsuarioLogado usuario) async {
     final Map<String, dynamic>? perfil;
     try {
-      final doc = await _db
-          .collection('profissionais')
-          .doc(usuario.uid)
-          .get()
-          .timeout(limiteCarregar);
+      // Offline, lê o perfil do cache sem esperar o servidor (~10 s).
+      final doc = await lerDocumento(
+        _db.collection('profissionais').doc(usuario.uid),
+      ).timeout(limiteCarregar);
       perfil = doc.data();
     } on FirebaseException catch (e) {
       // As regras deixam ler o próprio perfil; negado = conta sem acesso.
@@ -66,11 +66,14 @@ class SessaoServiceFirestore implements SessaoService {
   Future<Map<String, String>> _nomesUbs(SessaoProfissional sessao) async {
     try {
       final docs = sessao.master
-          ? (await _db.collection('ubs').get().timeout(limiteCarregar)).docs
+          ? (await lerConsulta(
+              _db.collection('ubs'),
+            ).timeout(limiteCarregar)).docs
           : await Future.wait(
               sessao.ubsIds.map(
-                (id) =>
-                    _db.collection('ubs').doc(id).get().timeout(limiteCarregar),
+                (id) => lerDocumento(
+                  _db.collection('ubs').doc(id),
+                ).timeout(limiteCarregar),
               ),
             );
       return {

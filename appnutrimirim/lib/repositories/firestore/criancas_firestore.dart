@@ -10,6 +10,7 @@ import '../sessao_profissional.dart';
 import '../validacao.dart';
 import 'conversoes.dart';
 import 'erros_firestore.dart';
+import 'offline.dart';
 
 /// [CriancaRepository] sobre o Cloud Firestore, seguindo `docs/firestore.md`
 /// e `firestore.rules`.
@@ -90,7 +91,7 @@ class CriancaRepositoryFirestore implements CriancaRepository {
   @override
   Future<Crianca?> porId(String id) => traduzir(() async {
     try {
-      final doc = await _col.doc(id).get();
+      final doc = await lerDocumento(_col.doc(id));
       return doc.exists ? _converter(doc) : null;
     } on FirebaseException catch (e) {
       // Doc inexistente ou de outra UBS: as regras respondem permission-denied.
@@ -106,14 +107,15 @@ class CriancaRepositoryFirestore implements CriancaRepository {
     final cpf = cpfDoTermo(termo);
     if (cpf != null) {
       // CPF: igualdade no servidor (e no cache, offline).
-      final snap = await q
-          .where('ativa', isEqualTo: true)
-          .where('responsavel.cpf', isEqualTo: cpf)
-          .get();
+      final snap = await lerConsulta(
+        q
+            .where('ativa', isEqualTo: true)
+            .where('responsavel.cpf', isEqualTo: cpf),
+      );
       return _ativas(snap);
     }
     // Nome parcial: lê as ativas (cache offline) e filtra no app.
-    final snap = await q.where('ativa', isEqualTo: true).get();
+    final snap = await lerConsulta(q.where('ativa', isEqualTo: true));
     return filtrarCriancas(snap.docs.map(_converter), termo);
   });
 
@@ -133,13 +135,16 @@ class CriancaRepositoryFirestore implements CriancaRepository {
     if (!sessao.master && !sessao.ubsIds.contains(unidade)) {
       throw const PermissaoNegada('Selecione uma UBS vinculada ao seu perfil.');
     }
-    await _col.doc(crianca.id).set({
-      ...criancaParaMap(crianca, ubsId: unidade),
-      'versao': 0,
-      'criadoPor': sessao.uid,
-      'criadoEm': FieldValue.serverTimestamp(),
-      'atualizadoEm': FieldValue.serverTimestamp(),
-    });
+    // Offline, fica na fila e o app segue (a criança já está no cache).
+    await gravarSemEsperarRede(
+      _col.doc(crianca.id).set({
+        ...criancaParaMap(crianca, ubsId: unidade),
+        'versao': 0,
+        'criadoPor': sessao.uid,
+        'criadoEm': FieldValue.serverTimestamp(),
+        'atualizadoEm': FieldValue.serverTimestamp(),
+      }),
+    );
   });
 
   @override
@@ -172,7 +177,7 @@ class CriancaRepositoryFirestore implements CriancaRepository {
     final ref = _col.doc(id);
     final DocumentSnapshot<Map<String, dynamic>> doc;
     try {
-      doc = await ref.get();
+      doc = await lerDocumento(ref);
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
         throw const NaoEncontrado('Criança não encontrada.');
@@ -190,7 +195,7 @@ class CriancaRepositoryFirestore implements CriancaRepository {
     Map<String, dynamic> antes,
     Map<String, Object?> mudancas,
     String motivo,
-  ) {
+  ) async {
     final versao = ((antes['versao'] as num?) ?? 0).toInt() + 1;
     final lote = _db.batch();
     lote.update(ref, {
@@ -215,6 +220,6 @@ class CriancaRepositoryFirestore implements CriancaRepository {
       'bairroAnterior': antes['bairro'],
       'enderecoAnterior': antes['endereco'],
     });
-    return lote.commit();
+    await gravarSemEsperarRede(lote.commit());
   }
 }

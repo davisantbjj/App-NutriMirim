@@ -274,7 +274,9 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            inicial == null
+            Repositorios.haGravacoesPendentes
+                ? mensagemSalvoNoAparelho
+                : inicial == null
                 ? 'Avaliação salva.'
                 : 'Correção salva com histórico da alteração.',
           ),
@@ -563,7 +565,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
                 ),
               if (_salvando)
                 const Text(
-                  'Aguardando confirmação do salvamento. Sem conexão, o envio aguarda a rede.',
+                  'Salvando. Sem internet, os dados ficam no aparelho e são enviados depois.',
                 ),
               ElevatedButton.icon(
                 onPressed: _salvando ? null : () => _salvar(nutricional),

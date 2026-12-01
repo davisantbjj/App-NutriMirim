@@ -7,6 +7,7 @@ import '../sessao_profissional.dart';
 import '../validacao.dart';
 import 'conversoes.dart';
 import 'erros_firestore.dart';
+import 'offline.dart';
 
 /// [AvaliacaoRepository] sobre o Cloud Firestore, seguindo `docs/firestore.md`
 /// e `firestore.rules`.
@@ -22,8 +23,9 @@ import 'erros_firestore.dart';
 ///   registro; após correção/exclusão é refeito em um segundo lote (as regras
 ///   limitam os acessos por lote) e, se falhar, fica como estava (o resumo é só
 ///   uma dica; a verdade são as avaliações).
-/// - Sem transações (não funcionam offline). O Future de gravação só completa
-///   quando o servidor confirma.
+/// - Sem transações (não funcionam offline). As gravações passam por
+///   `gravarSemEsperarRede` e as leituras por `lerDocumento`/`lerConsulta`
+///   (`offline.dart`): sem rede, a gravação fica na fila e o app segue.
 class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
   AvaliacaoRepositoryFirestore({
     required this.sessao,
@@ -92,7 +94,7 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
   Future<Avaliacao?> ultimaDe(String criancaId) => traduzir(() async {
     final q = _daCrianca(criancaId);
     if (q == null) return null;
-    final snap = await q.limit(1).get();
+    final snap = await lerConsulta(q.limit(1));
     return snap.docs.isEmpty ? null : _converter(snap.docs.first);
   });
 
@@ -139,7 +141,8 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
         'atualizadoEm': FieldValue.serverTimestamp(),
       });
     }
-    await lote.commit();
+    // Offline, fica na fila e o app segue para o Resultado.
+    await gravarSemEsperarRede(lote.commit());
     return avaliacao.copyWith(
       id: id,
       criadoEm: _agora(),
@@ -190,7 +193,7 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
     const naoAchou = NaoEncontrado('Criança não encontrada.');
     final DocumentSnapshot<Map<String, dynamic>> doc;
     try {
-      doc = await ref.get();
+      doc = await lerDocumento(ref);
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') throw naoAchou;
       rethrow;
@@ -207,7 +210,7 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
     final ref = _col.doc(id);
     final DocumentSnapshot<Map<String, dynamic>> doc;
     try {
-      doc = await ref.get();
+      doc = await lerDocumento(ref);
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') throw naoAchou;
       rethrow;
@@ -242,7 +245,7 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
     Map<String, Object?> mudancas,
     String motivo, {
     required String acao,
-  }) {
+  }) async {
     final versao = ((antes['versao'] as num?) ?? 0).toInt() + 1;
     final lote = _db.batch();
     lote.update(ref, {
@@ -267,7 +270,7 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
       'desnutricaoAnterior': antes['desnutricao'],
       'edemaAnterior': antes['edema'],
     });
-    return lote.commit();
+    await gravarSemEsperarRede(lote.commit());
   }
 
   /// Refaz `ultimaSituacao`/`ultimaAvaliacaoEm` da criança a partir da
@@ -275,19 +278,21 @@ class AvaliacaoRepositoryFirestore implements AvaliacaoRepository {
   Future<void> _atualizarResumo(String criancaId) async {
     try {
       final criancaRef = _db.collection('criancas').doc(criancaId);
-      final criancaDoc = await criancaRef.get();
+      final criancaDoc = await lerDocumento(criancaRef);
       if (!criancaDoc.exists || criancaDoc.data()!['ativa'] == false) return;
       final ultima = await ultimaDe(criancaId);
-      await criancaRef.update({
-        'ultimaSituacao': ultima == null
-            ? FieldValue.delete()
-            : ultima.situacao.name,
-        'ultimaAvaliacaoEm': ultima == null
-            ? FieldValue.delete()
-            : Timestamp.fromDate(ultima.data),
-        'ultimaAvaliacaoId': ultima == null ? FieldValue.delete() : ultima.id,
-        'atualizadoEm': FieldValue.serverTimestamp(),
-      });
+      await gravarSemEsperarRede(
+        criancaRef.update({
+          'ultimaSituacao': ultima == null
+              ? FieldValue.delete()
+              : ultima.situacao.name,
+          'ultimaAvaliacaoEm': ultima == null
+              ? FieldValue.delete()
+              : Timestamp.fromDate(ultima.data),
+          'ultimaAvaliacaoId': ultima == null ? FieldValue.delete() : ultima.id,
+          'atualizadoEm': FieldValue.serverTimestamp(),
+        }),
+      );
     } on FirebaseException {
       // Mantém o resumo anterior.
     } on RepositorioException {
