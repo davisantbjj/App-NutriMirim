@@ -300,15 +300,19 @@ service cloud.firestore {
       // pode mudar apenas ultimaSituacao, ultimaAvaliacaoEm, ultimaAvaliacaoId
       // e atualizadoEm, sempre de acordo com uma avaliação real (resumoValido).
       // Em UBS desativada, só o master altera.
+      // criancaValida só no ramo da edição: o resumo muda 4 campos, que o
+      // resumoValido já confere com a avaliação. Revalidar o documento todo
+      // no lote "avaliação + resumo" estourava o limite de 1000 expressões
+      // por requisição do Firestore e o app não conseguia salvar avaliações.
       allow update: if daMinhaUbs(resource.data.ubsId)
         && (master() || ubsAtiva(resource.data.ubsId))
-        && criancaValida(request.resource.data)
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'nome', 'nomeBusca', 'sexo', 'bairro', 'endereco', 'nascimento',
               'responsavel', 'ativa', 'versao', 'atualizadoEm', 'cpf',
               'alteradoPor', 'alteradoEm', 'motivoAlteracao'
             ])
+            && criancaValida(request.resource.data)
             && request.resource.data.versao == resource.data.get('versao', 0) + 1
             && texto(request.resource.data.motivoAlteracao, 3, 200)
             && request.resource.data.alteradoPor == request.auth.uid
@@ -382,7 +386,7 @@ service cloud.firestore {
       function indicadorValido(i) {
         return i is map
           && i.keys().hasOnly(['zScore', 'situacao'])
-          && i.keys().hasAll(['zScore', 'situacao'])
+          && i.size() == 2
           && i.zScore is number
           && i.zScore >= -10 && i.zScore <= 10
           && situacaoValida(i.situacao);
@@ -421,7 +425,17 @@ service cloud.firestore {
           && (!('profissionalPapel' in d)
               || d.profissionalPapel in ['master', 'acs', 'medico', 'nutricionista'])
           && (ausenteOuNulo(d, 'microarea') || texto(d.microarea, 1, 30))
-          && d.data is timestamp
+          && d.criadoEm is timestamp
+          && medidasValidas(d);
+      }
+
+      // Campos que a correção/exclusão pode mudar. No update só eles são
+      // conferidos: os outros não mudam (affectedKeys) e já foram validados
+      // na criação. Um campo obrigatório removido falha aqui (erro = negado).
+      // Revalidar tudo fazia a correção com log passar do limite de 1000
+      // expressões por requisição.
+      function medidasValidas(d) {
+        return d.data is timestamp
           && d.data >= timestamp.date(2000, 1, 1)
           && d.data <= request.time + duration.value(1, 'd')
           && pesoValido(d.pesoKg)
@@ -439,15 +453,13 @@ service cloud.firestore {
               : !('motivoExclusao' in d))
           && d.versao is int
           && d.versao >= 0
-          && d.criadoEm is timestamp
           && d.atualizadoEm is timestamp;
       }
 
       // A criança existe, é da mesma UBS e está ativa.
       function criancaAtivaDaUbs(criancaId, ubsId) {
-        return exists(/databases/$(database)/documents/criancas/$(criancaId))
-          && get(/databases/$(database)/documents/criancas/$(criancaId)).data.ubsId == ubsId
-          && get(/databases/$(database)/documents/criancas/$(criancaId)).data.ativa == true;
+        let c = get(/databases/$(database)/documents/criancas/$(criancaId));
+        return c != null && c.data.ubsId == ubsId && c.data.ativa == true;
       }
 
       allow read: if master() || daMinhaUbs(resource.data.ubsId);
@@ -455,13 +467,11 @@ service cloud.firestore {
       allow create: if daMinhaUbs(request.resource.data.ubsId)
         && ubsAtiva(request.resource.data.ubsId)
         && avaliacaoValida(request.resource.data)
-        && request.resource.data.keys().hasOnly([
-            'ubsId', 'criancaId', 'profissionalId', 'profissionalNome',
-            'profissionalPapel', 'microarea', 'data', 'pesoKg', 'alturaCm',
-            'tipoMedida', 'situacao', 'indicadores',
-            'desnutricao', 'versaoTabelaOms', 'retornoSugerido', 'excluida', 'edema',
-            'versao', 'criadoEm', 'atualizadoEm'
-          ])
+        // avaliacaoValida já limita as chaves; na criação só faltam proibir
+        // os campos de alteração (motivoExclusao já cai em excluida == false).
+        // Repetir a lista inteira aqui ajudava a passar do limite de 1000
+        // expressões por requisição.
+        && !request.resource.data.keys().hasAny(['alteradoPor', 'alteradoEm', 'motivoAlteracao'])
         && criancaAtivaDaUbs(request.resource.data.criancaId, request.resource.data.ubsId)
         && request.resource.data.profissionalId == request.auth.uid
         && request.resource.data.profissionalNome == perfil().nome
@@ -492,7 +502,7 @@ service cloud.firestore {
             'motivoExclusao', 'versao', 'atualizadoEm',
             'alteradoPor', 'alteradoEm', 'motivoAlteracao'
           ])
-        && avaliacaoValida(request.resource.data)
+        && medidasValidas(request.resource.data)
         && request.resource.data.versao == resource.data.get('versao', 0) + 1
         && texto(request.resource.data.motivoAlteracao, 3, 200)
         && request.resource.data.alteradoPor == request.auth.uid

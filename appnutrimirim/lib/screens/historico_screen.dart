@@ -22,6 +22,9 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
   Stream<List<Avaliacao>>? _avaliacoes;
   Stream<List<Crianca>>? _criancas;
 
+  /// Criança da rota; nulo = histórico geral (agrupado por criança).
+  String? _criancaId;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -32,6 +35,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
         : arg is Crianca
         ? arg.id
         : null;
+    _criancaId = criancaId;
     _avaliacoes = criancaId == null
         ? Repositorios.avaliacoes.observarTodas()
         : Repositorios.avaliacoes.observarDe(criancaId);
@@ -73,10 +77,50 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
             }
             if (!snapC.hasData) return _moldura(const CarregandoCentro());
             final nomes = {for (final c in snapC.data!) c.id: c.nome};
-            return _lista(context, snap.data!, nomes);
+            return _criancaId == null
+                ? _porCrianca(context, snap.data!, nomes)
+                : _lista(context, snap.data!, nomes);
           },
         );
       },
+    );
+  }
+
+  /// Histórico geral: um cartão por criança (a mais recentemente avaliada
+  /// primeiro), com a última avaliação e quantas ela tem. Tocar abre os
+  /// Dados da criança (última avaliação); de lá, o botão "Histórico" mostra
+  /// todas as avaliações dela (RF05). Antes era um cartão por avaliação,
+  /// e a mesma criança aparecia repetida como se fossem crianças diferentes.
+  Widget _porCrianca(
+    BuildContext context,
+    List<Avaliacao> itens,
+    Map<String, String> nomes,
+  ) {
+    final grupos = agruparPorCrianca(itens);
+    return _moldura(
+      ListView(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+        children: [
+          if (grupos.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Text(
+                'Nenhuma avaliação registrada.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.cores.textoSecundario),
+              ),
+            ),
+          for (final g in grupos)
+            Padding(
+              key: ValueKey(g.first.criancaId),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _CartaoCrianca(
+                avaliacoes: g,
+                nome: nomes[g.first.criancaId],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -168,6 +212,73 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Avaliações agrupadas por criança. Cada grupo vem da mais recente para a
+/// mais antiga, e os grupos pela avaliação mais recente de cada criança.
+List<List<Avaliacao>> agruparPorCrianca(List<Avaliacao> itens) {
+  final porId = <String, List<Avaliacao>>{};
+  for (final a in itens) {
+    porId.putIfAbsent(a.criancaId, () => []).add(a);
+  }
+  final grupos = [
+    for (final g in porId.values) g..sort((a, b) => b.data.compareTo(a.data)),
+  ]..sort((a, b) => b.first.data.compareTo(a.first.data));
+  return grupos;
+}
+
+/// Cartão de uma criança no histórico geral.
+class _CartaoCrianca extends StatelessWidget {
+  const _CartaoCrianca({required this.avaliacoes, this.nome});
+
+  /// Da mais recente para a mais antiga (não vazia).
+  final List<Avaliacao> avaliacoes;
+  final String? nome;
+
+  @override
+  Widget build(BuildContext context) {
+    final ultima = avaliacoes.first;
+    final n = avaliacoes.length;
+    final secundario = TextStyle(
+      color: context.cores.textoSecundario,
+      fontSize: 12,
+    );
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      // Abre a criança (cartão da última avaliação); o histórico completo
+      // fica no botão "Histórico" de lá.
+      onTap: () => Navigator.pushNamed(
+        context,
+        Routes.dadosCrianca,
+        arguments: ultima.criancaId,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _NomeCrianca(id: ultima.criancaId, nome: nome),
+                Text('Última: ${formatarData(ultima.data)}', style: secundario),
+                Text(
+                  'Peso: ${formatarNumero(ultima.pesoKg)} kg  |  Altura: ${formatarAltura(ultima.alturaCm)}',
+                  style: secundario,
+                ),
+                Text(
+                  n == 1 ? '1 avaliação' : '$n avaliações',
+                  style: secundario,
+                ),
+                if (avaliacoes.any((a) => a.pendenteEnvio))
+                  const _PendenteEnvio(),
+              ],
+            ),
+          ),
+          StatusBadge(ultima.situacao, dense: true),
+          Icon(Icons.chevron_right, size: 20, color: context.cores.icone),
         ],
       ),
     );

@@ -57,7 +57,11 @@ class RelatorioAvaliacao {
     this.pesoKg,
     this.alturaCm,
     this.classificacaoGeral,
+    this.edema = false,
   });
+
+  /// Classificação geral com edema bilateral, igual ao Resultado (tela 07).
+  static const diagnosticoEdema = 'Desnutrição aguda grave (edema bilateral)';
 
   final String criancaNome;
   final Sexo sexo;
@@ -68,6 +72,11 @@ class RelatorioAvaliacao {
 
   /// Pior indicador entre os disponíveis; nula sem nenhum z-score.
   final ClassificacaoIndicador? classificacaoGeral;
+
+  /// Edema bilateral observado. Pela OMS ele invalida os indicadores de peso
+  /// e, sozinho, já classifica a criança como desnutrição aguda grave; sem
+  /// isto o relatório mostrava só o que sobrava (ex.: "Estatura adequada").
+  final bool edema;
   final List<IndicadorRelatorio> indicadores;
   final List<String> alertas;
 
@@ -105,7 +114,9 @@ class RelatorioAvaliacao {
       if (pesoKg != null) 'Peso: ${formatarPeso(pesoKg!)}',
       if (alturaCm != null) 'Comprimento/altura: ${formatarAltura(alturaCm!)}',
       '',
-      classificacaoGeral == null
+      edema
+          ? 'Classificação geral: $diagnosticoEdema.'
+          : classificacaoGeral == null
           ? 'Classificação geral: indisponível (nenhum z-score calculado).'
           : 'Classificação geral (indicadores disponíveis): '
                 '${classificacaoGeral!.diagnostico}.',
@@ -132,6 +143,7 @@ RelatorioAvaliacao montarRelatorioAvaliacao({
   required ValidacaoAntropometrica validacao,
   double? pesoKg,
   double? alturaCm,
+  bool edema = false,
 }) {
   final zScores = <IndicadorAntropometrico, double>{};
   final indicadores = <IndicadorRelatorio>[];
@@ -169,6 +181,7 @@ RelatorioAvaliacao montarRelatorioAvaliacao({
     classificacaoGeral: zScores.isEmpty
         ? null
         : classificarAvaliacao(zScores).pior,
+    edema: edema,
     indicadores: indicadores,
     alertas: [
       if (validacao.precisaConferencia)
@@ -186,6 +199,7 @@ String gerarRelatorioAvaliacao({
   required ValidacaoAntropometrica validacao,
   double? pesoKg,
   double? alturaCm,
+  bool edema = false,
 }) => montarRelatorioAvaliacao(
   crianca: crianca,
   nascimento: nascimento,
@@ -193,6 +207,7 @@ String gerarRelatorioAvaliacao({
   validacao: validacao,
   pesoKg: pesoKg,
   alturaCm: alturaCm,
+  edema: edema,
 ).texto;
 
 IndicadorAntropometrico _indicadorParaClassificacao(IndicadorOms indicador) =>

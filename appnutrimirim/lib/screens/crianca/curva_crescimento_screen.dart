@@ -238,6 +238,7 @@ class _CurvaCrescimentoScreenState extends State<CurvaCrescimentoScreen> {
         validacao: validacao,
         pesoKg: ultima.pesoKg,
         alturaCm: ultima.alturaCm,
+        edema: ultima.edema ?? false,
       ),
       abrirRelatorio: widget.abrirRelatorio,
     );
