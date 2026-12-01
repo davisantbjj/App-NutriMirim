@@ -16,7 +16,8 @@
 - Formulários do Cadastro e do Registro de medidas revalidam cada campo ao ser editado depois da 1ª tentativa de salvar.
 - Login, Abertura e Início com as cores do tema e fonte de no mínimo 12 px. Gráfico da Curva com altura limitada em tela larga.
 - Pendências do projeto reunidas numa lista única no `CONTEXTO_IA.md`.
-- `README.md` e `CHANGELOG.md` atualizados com a semana de 01/12.
+- `README.md` e `CHANGELOG.md` atualizados com a semana de 01/12, e o README com os links da documentação.
+- Documentação da Unidade II: `docs/uso-de-ia.md` (prompts, erros da IA e bibliotecas), `docs/planejamento.md` (escopo, EAP e sprints) e `docs/fluxo-de-navegacao.md` (novos); casos de uso, diagrama de classes e mapeamento Dart ↔ Firestore atualizados.
 
 ### Corrigido
 - Salvar e corrigir avaliação eram recusados pelo servidor ("O servidor recusou a operação"): as regras passavam do limite de 1000 expressões por requisição do Firestore. As regras foram enxugadas sem perder nenhuma conferência e publicadas.

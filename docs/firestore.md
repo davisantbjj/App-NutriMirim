@@ -230,28 +230,74 @@ A busca por nome parcial é feita **no app**: consulte as crianças da(s) UBS (`
 
 ## Mapeamento `models.dart` ↔ Firestore
 
+Como as classes de domínio do Dart (`lib/data/models.dart`) viram documentos do Firestore. A conversão fica num lugar só, `lib/repositories/firestore/conversoes.dart` (`criancaParaMap`/`criancaDeMap`, `avaliacaoParaMap`/`avaliacaoDeMap`, `indicadoresParaMap`/`indicadoresDeMap`); as telas nunca leem o Firestore direto. Conferido no código em 01/12/2026.
+
+```mermaid
+flowchart LR
+    subgraph Dart["Dart (lib/data/models.dart)"]
+        C["Crianca"] --- R["Responsavel"]
+        A["Avaliacao"] --- I["Indicador (x4)"]
+        S["SessaoProfissional"]
+    end
+    subgraph FS["Firestore"]
+        CC["criancas/{id}"] --- CR["responsavel (mapa)"]
+        CC --- CL["criancas/{id}/alteracoes/{versao}"]
+        AA["avaliacoes/{id}"] --- AI["indicadores (mapa pi, ei, pe, imci)"]
+        AA --- AL["avaliacoes/{id}/alteracoes/{versao}"]
+        PP["profissionais/{uid}"]
+        UU["ubs/{id}"]
+    end
+    C -->|criancaParaMap| CC
+    R -->|responsavelParaMap| CR
+    A -->|avaliacaoParaMap| AA
+    I -->|indicadoresParaMap| AI
+    PP -->|SessaoService.carregar| S
+    UU -->|nomes das UBS| S
+```
+
+### `Crianca` ↔ `criancas/{id}`
+
 | Modelo Dart | Firestore | Observação |
 | --- | --- | --- |
-| `Crianca.id` | id do documento em `criancas` | Gerado no cliente com `collection.doc().id` (funciona offline). |
-| `Crianca.nome` | `nome` | O repositório também grava `nomeBusca`. |
+| `Crianca.id` | id do documento | Gerado no cliente com `collection.doc().id` (funciona offline). |
+| `Crianca.nome` | `nome` e `nomeBusca` | `nomeBusca` é o nome sem acento e em minúsculas, para a busca. |
+| `Crianca.cpf` | `cpf` | Opcional; 11 dígitos. |
 | `Crianca.sexo` (`Sexo`) | `sexo` | `.name`: `masculino`/`feminino`. |
 | `Crianca.bairro`, `endereco` | `bairro`, `endereco` | Texto. |
-| `Crianca.ubs` (nome) | `ubsId` | O modelo guarda o **nome** da UBS; no Firestore vai o **id** da UBS. O nome vem de `ubs/{id}.nome`. |
-| `Crianca.cadastradoEm` (`DateTime`) | `cadastradoEm` (`aaaa-mm-dd`) | Formatar a data **local**; ao ler, montar `DateTime` local (sem converter fuso). |
-| `Crianca.nascimento` (`DateTime?`) | `nascimento` (`aaaa-mm-dd` ou `null`) | Idem. |
-| `Responsavel.nome` | `responsavel.nome` | |
-| `Responsavel.cpfMascarado` | `responsavel.cpf` | Gravar **11 dígitos**; a máscara é montada na tela. |
-| `Responsavel.telefone` | `responsavel.telefone` | Gravar só dígitos (10 ou 11). |
-| `Responsavel.email` | `responsavel.email` | Opcional. |
-| `Avaliacao.criancaId` | `criancaId` | |
+| `Crianca.ubs` (nome) | `ubsId` | O modelo guarda o **nome** da UBS; no Firestore vai o **id**, que vem da sessão (`ubsAtualId`). Ao ler, o nome vem de `SessaoProfissional.nomesUbs`. |
+| `Crianca.cadastradoEm` (`DateTime`) | `cadastradoEm` (`aaaa-mm-dd`) | Data **local** em texto; ao ler, `DateTime` local (sem converter fuso). |
+| `Crianca.nascimento` (`DateTime?`) | `nascimento` (`aaaa-mm-dd` ou ausente) | Idem. |
+| `Crianca.ativa` | `ativa` | Cadastro novo sempre `true`; desativar grava `false` com motivo e log. |
+| `Crianca.responsavel` (`Responsavel`) | `responsavel` (mapa) | `nome`, `cpf` (11 dígitos; a máscara é montada na tela), `telefone` (só dígitos) e `email` (opcional). |
+| — | `versao`, `criadoPor`, `criadoEm`, `atualizadoEm`, `alteradoPor`, `alteradoEm`, `motivoAlteracao` | Controle e auditoria, preenchidos pelo repositório (não existem no modelo). |
+| — | `ultimaSituacao`, `ultimaAvaliacaoEm`, `ultimaAvaliacaoId` | Resumo da última avaliação, gravado junto com ela e conferido pelas regras. |
+
+### `Avaliacao` ↔ `avaliacoes/{id}`
+
+| Modelo Dart | Firestore | Observação |
+| --- | --- | --- |
+| `Avaliacao.id` | id do documento | Gerado no cliente. |
+| `Avaliacao.criancaId` | `criancaId` | Associação com `criancas/{id}`. O `ubsId` é copiado da criança. |
 | `Avaliacao.data` (`DateTime`) | `data` (`Timestamp`) | |
 | `Avaliacao.pesoKg`, `alturaCm` | `pesoKg`, `alturaCm` | `double`. |
+| `Avaliacao.tipoMedida` | `tipoMedida` | `deitado` ou `em_pe`. |
+| `Avaliacao.edema` (`bool?`) | `edema` | Ausente nas avaliações antigas. |
 | `Avaliacao.situacao` (`Situacao`) | `situacao` | `.name`: `normal`/`atencao`/`risco`/`abaixo`. |
+| `Avaliacao.indicadores` (`Map<String, Indicador>`) | `indicadores` (mapa) | Chaves fixas `pi`, `ei`, `pe`, `imci`; cada uma `{zScore, situacao}`. `Indicador.nome` não é gravado (vem de `nomesIndicadores`). |
+| `Avaliacao.desnutricao`, `versaoTabelaOms` | `desnutricao`, `versaoTabelaOms` | |
+| `Avaliacao.retornoSugerido` (`DateTime?`) | `retornoSugerido` (`aaaa-mm-dd`) | Opcional. |
+| `Avaliacao.profissionalId`, `profissionalNome`, `profissionalPapel`, `microarea` | campos de mesmo nome | Vêm da **sessão** (`SessaoProfissional`), não da tela; as regras conferem com o perfil de quem está logado. |
+| `Avaliacao.excluida` | `excluida` e `motivoExclusao` | Exclusão lógica, com motivo e log. |
+| `Avaliacao.criadoEm` | `criadoEm` (`Timestamp` do servidor) | Base da janela de 15 minutos da correção. |
+| `Avaliacao.pendenteEnvio` | — (não é gravado) | Vem do `hasPendingWrites` do snapshot: salvo no aparelho e ainda não confirmado pelo servidor. |
+| — | `versao`, `atualizadoEm`, `alteradoPor`, `alteradoEm`, `motivoAlteracao` | Controle e auditoria, preenchidos pelo repositório. |
 
-Campos que o modelo **ainda não tem** e o repositório precisa adicionar:
+### Sessão e logs
 
-- `Crianca`: `nomeBusca`, `ativa`, `versao`, `criadoPor`, `criadoEm`, `atualizadoEm`, `alteradoPor`, `alteradoEm`, `motivoAlteracao`, `ultimaSituacao`, `ultimaAvaliacaoEm`, `ultimaAvaliacaoId`.
-- `Avaliacao`: `id`, `ubsId`, `profissionalId`, `profissionalNome`, `microarea`, `tipoMedida`, `indicadores`, `desnutricao`, `versaoTabelaOms`, `retornoSugerido`, `excluida`, `motivoExclusao`, `versao`, `criadoEm`, `atualizadoEm`, `alteradoPor`, `alteradoEm`, `motivoAlteracao`. (`Indicador.nome` do modelo vira a chave `pi`/`ei`/`pe`/`imci`; `Indicador.zScore`/`situacao` vão em `{zScore, situacao}`.)
+| Dart | Firestore | Observação |
+| --- | --- | --- |
+| `SessaoProfissional` (`uid`, `nome`, `papel`, `ubsIds`, `microarea`, `nomesUbs`) | `profissionais/{uid}` e `ubs/{id}.nome` | Montada no login (`SessaoServiceFirestore.carregar`); não há classe `Profissional` nem `Ubs` no Dart. |
+| — | `criancas/{id}/alteracoes/{versao}` e `avaliacoes/{id}/alteracoes/{versao}` | Logs de auditoria (valores anteriores, motivo, quem e quando), criados pelo repositório no mesmo lote da alteração. |
 
 ## UBS no cadastro de criança (decisão pendente)
 
