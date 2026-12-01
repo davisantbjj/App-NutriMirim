@@ -1,3 +1,30 @@
+## [01/12/2026]
+
+### Adicionado
+- Uso offline em campo: cadastro e avaliação salvam sem internet, ficam no aparelho e são enviados quando a rede volta. O app mostra o Resultado na hora e avisa "Salvo no aparelho".
+- Faixa de conexão no topo de todas as telas ("Sem internet" e quantos registros aguardam envio) e selo "Pendente de envio" no Histórico.
+- Relatório da avaliação em PDF (logo, dados da criança, medidas, z-scores e classificação), aberto pela tela de impressão do sistema para salvar, imprimir ou compartilhar. Botões no Registro de medidas e na Curva.
+- Histórico mostra quem fez cada avaliação ("Ana Souza · ACS"), e a avaliação grava o papel do autor (`profissionalPapel`).
+- Dados da criança mostram idade, z-score e percentil de Peso/Idade da última avaliação.
+- Perfil guarda no aparelho a data da última sincronização.
+- Testes das regras com o payload completo que o app envia, testes do Histórico agrupado e do relatório com edema (534 testes do app e 84 das regras).
+
+### Modificado
+- Histórico geral agrupado por criança: um cartão por criança com a última avaliação e quantas ela tem. Tocar abre os Dados da criança, e o histórico completo fica em "Ver histórico".
+- Rotas protegidas exigem login, inclusive quando abertas direto pelo endereço no navegador.
+- Regras do Firestore: o resumo da criança é conferido com a avaliação real (`ultimaAvaliacaoId`), e UBS desativada fica só para leitura (exceto para o master).
+- Formulários do Cadastro e do Registro de medidas revalidam cada campo ao ser editado depois da 1ª tentativa de salvar.
+- Login, Abertura e Início com as cores do tema e fonte de no mínimo 12 px. Gráfico da Curva com altura limitada em tela larga.
+- Pendências do projeto reunidas numa lista única no `CONTEXTO_IA.md`.
+- `README.md` e `CHANGELOG.md` atualizados com a semana de 01/12.
+
+### Corrigido
+- Salvar e corrigir avaliação eram recusados pelo servidor ("O servidor recusou a operação"): as regras passavam do limite de 1000 expressões por requisição do Firestore. As regras foram enxugadas sem perder nenhuma conferência e publicadas.
+- Relatório em PDF com edema: a classificação geral agora é "Desnutrição aguda grave (edema bilateral)", como no Resultado (antes saía só pela estatura).
+- Sem internet, salvar travava a tela em "Salvando…".
+- No navegador, entrar logo depois de sair mostrava "Não foi possível carregar seu perfil".
+- Botão "Sincronizar" do Perfil restaurado.
+
 ## [25/11/2026]
 
 ### Adicionado
