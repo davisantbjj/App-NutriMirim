@@ -6,9 +6,10 @@ import '../../repositories/validacao.dart';
 import '../../utils/formatters.dart';
 import '../../data/oms_assets.dart';
 import '../../routes.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_palette.dart';
 import '../../services/antropometria_oms.dart';
 import '../../services/relatorio_avaliacao.dart';
-import '../../services/relatorio_impressao.dart';
 import '../../services/resultado_nutricional.dart';
 import '../../services/validadores.dart';
 import '../../widgets/common.dart';
@@ -20,15 +21,11 @@ class RegistroMedidasScreen extends StatefulWidget {
     super.key,
     this.crianca,
     this.carregarTabelas,
-    this.abrirRelatorio,
     this.avaliacao,
     this.repositorio,
   });
   final Crianca? crianca;
   final Future<TabelasOms> Function()? carregarTabelas;
-
-  /// Substitui a tela de impressão do PDF nos testes.
-  final Future<void> Function(RelatorioAvaliacao relatorio)? abrirRelatorio;
   final Avaliacao? avaliacao;
   final AvaliacaoRepository? repositorio;
 
@@ -55,6 +52,10 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
   ValidacaoAntropometrica? _resultado;
   Avaliacao? _avaliacaoInicial;
   bool _salvando = false;
+
+  /// Resultado da avaliação nova já salva: trava o formulário (salvar de
+  /// novo duplicaria o registro) e libera o "Ver resultado".
+  ResultadoNutricional? _salvo;
 
   /// Depois da 1ª tentativa de salvar, cada campo revalida ao ser editado:
   /// o erro some assim que o campo é corrigido (antes só ao salvar de novo).
@@ -295,11 +296,10 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       if (inicial != null && Navigator.canPop(context)) {
         Navigator.pop(context, true);
       } else {
-        Navigator.pushReplacementNamed(
-          context,
-          Routes.resultado,
-          arguments: resultado,
-        );
+        setState(() {
+          _salvo = resultado;
+          _salvando = false;
+        });
       }
     } on RepositorioException catch (e) {
       if (mounted) setState(() => _erroSalvar = e.mensagem);
@@ -360,155 +360,255 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(24),
                   children: [
-                    if (!crianca.ativa) ...[
-                      const AvisoDesativado(),
-                      const SizedBox(height: 12),
-                    ],
-                    Text(
-                      crianca.nome,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                    AbsorbPointer(
+                      absorbing: _salvo != null,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (!crianca.ativa) ...[
+                            const AvisoDesativado(),
+                            const SizedBox(height: 12),
+                          ],
+                          Text(
+                            crianca.nome,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Conferência das medidas pela referência OMS. Informe os dados observados nesta avaliação.',
+                          ),
+                          const SizedBox(height: 16),
+                          LabeledField(
+                            label: 'Nascimento',
+                            controller: _nascimentoTexto,
+                            required: true,
+                            readOnly: true,
+                            hint: 'DD/MM/AAAA',
+                            icon: Icons.cake_outlined,
+                            validator: (_) => _nascimento == null
+                                ? 'Informe o nascimento no cadastro da criança'
+                                : null,
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              await Navigator.pushNamed(
+                                context,
+                                Routes.cadastroCrianca,
+                                arguments: crianca.id,
+                              );
+                              if (mounted) {
+                                _invalidar();
+                                await _carregarCrianca(crianca.id);
+                              }
+                            },
+                            child: const Text('Editar cadastro da criança'),
+                          ),
+                          const SizedBox(height: 16),
+                          LabeledField(
+                            controller: _peso,
+                            label: 'Peso (kg)',
+                            required: true,
+                            hint: 'Ex.: 12,5',
+                            icon: Icons.scale_outlined,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            validator: validarMedida,
+                          ),
+                          const SizedBox(height: 16),
+                          LabeledField(
+                            controller: _altura,
+                            label: 'Altura/Comprimento (cm)',
+                            required: true,
+                            hint: 'Ex.: 85,0',
+                            icon: Icons.straighten,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            validator: validarMedida,
+                          ),
+                          const SizedBox(height: 16),
+                          const FieldLabel(
+                            'Posição da medição',
+                            required: true,
+                          ),
+                          DropdownButtonFormField<PosicaoMedicao>(
+                            initialValue: _posicao,
+                            isExpanded: true,
+                            hint: const Text('Selecione'),
+                            items: const [
+                              DropdownMenuItem(
+                                value: PosicaoMedicao.deitado,
+                                child: Text('Deitado (comprimento)'),
+                              ),
+                              DropdownMenuItem(
+                                value: PosicaoMedicao.emPe,
+                                child: Text('Em pé (altura)'),
+                              ),
+                            ],
+                            onChanged: (v) {
+                              _invalidar();
+                              setState(() => _posicao = v);
+                            },
+                            validator: (v) =>
+                                v == null ? 'Informe a posição' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          const FieldLabel(
+                            'Edema bilateral nos pés',
+                            required: true,
+                          ),
+                          DropdownButtonFormField<bool>(
+                            initialValue: _edema,
+                            isExpanded: true,
+                            hint: const Text('Selecione'),
+                            items: const [
+                              DropdownMenuItem(
+                                value: false,
+                                child: Text('Ausente'),
+                              ),
+                              DropdownMenuItem(
+                                value: true,
+                                child: Text('Presente'),
+                              ),
+                            ],
+                            onChanged: (v) {
+                              _invalidar();
+                              setState(() => _edema = v);
+                            },
+                            validator: (v) =>
+                                v == null ? 'Informe se há edema' : null,
+                          ),
+                          const SizedBox(height: 16),
+                          LabeledField(
+                            controller: _data,
+                            label: 'Data da medição',
+                            required: true,
+                            validator: _validarData,
+                            hint: 'DD/MM/AAAA',
+                            icon: Icons.calendar_today_outlined,
+                            readOnly: true,
+                            onTap: _escolherData,
+                          ),
+                          const SizedBox(height: 24),
+                          if (_avaliacaoInicial != null) ...[
+                            const Text(
+                              'A correção exige motivo. O autor pode corrigir antes de completar 15 minutos do registro; o administrador pode corrigir depois desse prazo.',
+                            ),
+                            const SizedBox(height: 12),
+                            LabeledField(
+                              label: 'Motivo da correção',
+                              controller: _motivo,
+                              required: true,
+                              validator: (v) =>
+                                  (v ?? '').trim().length < 3 ||
+                                      (v ?? '').trim().length > 200
+                                  ? 'Informe de 3 a 200 caracteres'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          ElevatedButton(
+                            onPressed: _carregando ? null : _validar,
+                            child: Text(
+                              _carregando ? 'Validando...' : 'Validar medidas',
+                            ),
+                          ),
+                          if (_erroCarregamento != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Text(_erroCarregamento!),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Conferência das medidas pela referência OMS. Informe os dados observados nesta avaliação.',
-                    ),
-                    const SizedBox(height: 16),
-                    LabeledField(
-                      label: 'Nascimento',
-                      controller: _nascimentoTexto,
-                      required: true,
-                      readOnly: true,
-                      hint: 'DD/MM/AAAA',
-                      icon: Icons.cake_outlined,
-                      validator: (_) => _nascimento == null
-                          ? 'Informe o nascimento no cadastro da criança'
-                          : null,
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        await Navigator.pushNamed(
-                          context,
-                          Routes.cadastroCrianca,
-                          arguments: crianca.id,
-                        );
-                        if (mounted) {
-                          _invalidar();
-                          await _carregarCrianca(crianca.id);
-                        }
-                      },
-                      child: const Text('Editar cadastro da criança'),
-                    ),
-                    const SizedBox(height: 16),
-                    LabeledField(
-                      controller: _peso,
-                      label: 'Peso (kg)',
-                      required: true,
-                      hint: 'Ex.: 12,5',
-                      icon: Icons.scale_outlined,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      validator: validarMedida,
-                    ),
-                    const SizedBox(height: 16),
-                    LabeledField(
-                      controller: _altura,
-                      label: 'Altura/Comprimento (cm)',
-                      required: true,
-                      hint: 'Ex.: 85,0',
-                      icon: Icons.straighten,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      validator: validarMedida,
-                    ),
-                    const SizedBox(height: 16),
-                    const FieldLabel('Posição da medição', required: true),
-                    DropdownButtonFormField<PosicaoMedicao>(
-                      initialValue: _posicao,
-                      isExpanded: true,
-                      hint: const Text('Selecione'),
-                      items: const [
-                        DropdownMenuItem(
-                          value: PosicaoMedicao.deitado,
-                          child: Text('Deitado (comprimento)'),
-                        ),
-                        DropdownMenuItem(
-                          value: PosicaoMedicao.emPe,
-                          child: Text('Em pé (altura)'),
-                        ),
-                      ],
-                      onChanged: (v) {
-                        _invalidar();
-                        setState(() => _posicao = v);
-                      },
-                      validator: (v) => v == null ? 'Informe a posição' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    const FieldLabel('Edema bilateral nos pés', required: true),
-                    DropdownButtonFormField<bool>(
-                      initialValue: _edema,
-                      isExpanded: true,
-                      hint: const Text('Selecione'),
-                      items: const [
-                        DropdownMenuItem(value: false, child: Text('Ausente')),
-                        DropdownMenuItem(value: true, child: Text('Presente')),
-                      ],
-                      onChanged: (v) {
-                        _invalidar();
-                        setState(() => _edema = v);
-                      },
-                      validator: (v) =>
-                          v == null ? 'Informe se há edema' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    LabeledField(
-                      controller: _data,
-                      label: 'Data da medição',
-                      required: true,
-                      validator: _validarData,
-                      hint: 'DD/MM/AAAA',
-                      icon: Icons.calendar_today_outlined,
-                      readOnly: true,
-                      onTap: _escolherData,
-                    ),
-                    const SizedBox(height: 24),
-                    if (_avaliacaoInicial != null) ...[
-                      const Text(
-                        'A correção exige motivo. O autor pode corrigir antes de completar 15 minutos do registro; o administrador pode corrigir depois desse prazo.',
-                      ),
-                      const SizedBox(height: 12),
-                      LabeledField(
-                        label: 'Motivo da correção',
-                        controller: _motivo,
-                        required: true,
-                        validator: (v) =>
-                            (v ?? '').trim().length < 3 ||
-                                (v ?? '').trim().length > 200
-                            ? 'Informe de 3 a 200 caracteres'
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    ElevatedButton(
-                      onPressed: _carregando ? null : _validar,
-                      child: Text(
-                        _carregando ? 'Validando...' : 'Validar medidas',
-                      ),
-                    ),
-                    if (_erroCarregamento != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: Text(_erroCarregamento!),
-                      ),
                     if (_resultado != null) _resumo(_resultado!),
                   ],
                 ),
               ),
             ),
+    );
+  }
+
+  /// Confirmação de salvamento: cartão verde de sucesso, "Ver resultado" em
+  /// destaque e a volta aos dados da criança como ação secundária.
+  Widget _avaliacaoSalva() {
+    final alto = context.cores.ehAltoContraste;
+    final crianca = _crianca;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: alto ? context.cores.superficie : AppColors.lightGreen,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: alto ? context.cores.borda : AppColors.successBorder,
+            ),
+          ),
+          child: Row(
+            children: [
+              const ExcludeSemantics(
+                child: Icon(
+                  Icons.check_circle,
+                  color: AppColors.statusNormalText,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Avaliação salva',
+                      style: TextStyle(
+                        color: alto
+                            ? context.cores.texto
+                            : AppColors.statusNormalText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      'Veja o resultado nutricional e gere o relatório.',
+                      style: TextStyle(
+                        color: context.cores.texto,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+          ),
+          onPressed: () =>
+              Navigator.pushNamed(context, Routes.resultado, arguments: _salvo),
+          icon: const Icon(Icons.assessment_outlined, size: 20),
+          label: const Text('Ver resultado'),
+        ),
+        if (crianca != null) ...[
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => Navigator.pushReplacementNamed(
+              context,
+              Routes.dadosCrianca,
+              arguments: crianca.id,
+            ),
+            child: const Text('Voltar aos dados da criança'),
+          ),
+        ],
+      ],
     );
   }
 
@@ -567,11 +667,15 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            const Text(
-              'Prévia: as medidas só serão gravadas ao salvar a avaliação.',
-            ),
-            const SizedBox(height: 16),
-            if (nutricional != null) ...[
+            if (_salvo == null) ...[
+              const Text(
+                'Prévia: as medidas só serão gravadas ao salvar a avaliação.',
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_salvo != null)
+              _avaliacaoSalva()
+            else if (nutricional != null) ...[
               if (_erroSalvar != null)
                 Text(
                   _erroSalvar!,
@@ -592,23 +696,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
                       : 'Salvar correção',
                 ),
               ),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: () => Navigator.pushNamed(
-                  context,
-                  Routes.resultado,
-                  arguments: nutricional,
-                ),
-                icon: const Icon(Icons.assessment_outlined),
-                label: const Text('Ver resultado'),
-              ),
-              const SizedBox(height: 12),
             ],
-            OutlinedButton.icon(
-              onPressed: () => _gerarRelatorio(resultado),
-              icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: const Text('Gerar relatório (PDF)'),
-            ),
           ],
         ),
       ),
@@ -616,7 +704,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
   }
 
   /// Relatório da avaliação validada; nulo sem criança, nascimento ou data.
-  /// Vai também para o Resultado (07), que tem o próprio botão de gerar.
+  /// Vai para o Resultado (07), que tem o botão de gerar o PDF.
   RelatorioAvaliacao? _montarRelatorio(ValidacaoAntropometrica resultado) {
     final crianca = _crianca;
     final nascimento = _nascimento;
@@ -632,24 +720,6 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       pesoKg: interpretarMedida(_peso.text),
       alturaCm: interpretarMedida(_altura.text),
       edema: _edema ?? false,
-    );
-  }
-
-  Future<void> _gerarRelatorio(ValidacaoAntropometrica resultado) async {
-    final relatorio = _montarRelatorio(resultado);
-    if (relatorio == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Informe os dados da criança e da avaliação.'),
-        ),
-      );
-      return;
-    }
-
-    await abrirRelatorioPdf(
-      context,
-      relatorio,
-      abrirRelatorio: widget.abrirRelatorio,
     );
   }
 }

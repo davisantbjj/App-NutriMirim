@@ -5,7 +5,6 @@ import 'package:appnutrimirim/data/oms_assets.dart';
 import 'package:appnutrimirim/screens/avaliacao/registro_medidas_screen.dart';
 import 'package:appnutrimirim/screens/crianca/dados_crianca_screen.dart';
 import 'package:appnutrimirim/services/antropometria_oms.dart';
-import 'package:appnutrimirim/services/relatorio_avaliacao.dart';
 import 'package:appnutrimirim/routes.dart';
 import 'package:appnutrimirim/theme/app_theme.dart';
 import 'package:appnutrimirim/widgets/common.dart';
@@ -78,7 +77,6 @@ void main() {
   Future<void> abrir(
     WidgetTester t, {
     Future<TabelasOms> Function()? carregar,
-    Future<void> Function(RelatorioAvaliacao relatorio)? compartilhar,
   }) async {
     t.view.physicalSize = const Size(800, 1400);
     t.view.devicePixelRatio = 1;
@@ -89,7 +87,6 @@ void main() {
         home: RegistroMedidasScreen(
           crianca: criancaTeste(),
           carregarTabelas: carregar ?? () async => tabelas,
-          abrirRelatorio: compartilhar,
         ),
       ),
     );
@@ -126,24 +123,13 @@ void main() {
     await t.pump();
     expect(find.text('Validação OMS'), findsNothing);
   });
-  testWidgets('compartilha relatório com dados, z-scores e classificação', (
-    t,
-  ) async {
-    String? relatorio;
-    await abrir(t, compartilhar: (r) async => relatorio = r.texto);
+  testWidgets('antes de salvar não há PDF nem "Ver resultado"', (t) async {
+    await abrir(t);
     await preencher(t);
     await validar(t);
-
-    await t.ensureVisible(find.text('Gerar relatório (PDF)'));
-    await t.tap(find.text('Gerar relatório (PDF)'));
-    await t.pumpAndSettle();
-
-    expect(relatorio, contains('Criança: Criança teste'));
-    expect(relatorio, contains('Data de nascimento:'));
-    expect(relatorio, matches(RegExp(r'Data da avaliação: \d{2}/\d{2}/\d{4}')));
-    expect(relatorio, contains('Classificação geral'));
-    expect(relatorio, contains('Peso para idade: z ='));
-    expect(relatorio, contains('Confira os dados antes de compartilhar.'));
+    expect(find.text('Salvar avaliação'), findsOneWidget);
+    expect(find.text('Gerar relatório (PDF)'), findsNothing);
+    expect(find.text('Ver resultado'), findsNothing);
   });
   testWidgets('peso extremo pede conferência e preserva a medida digitada', (
     t,

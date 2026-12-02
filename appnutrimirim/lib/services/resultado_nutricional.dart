@@ -7,6 +7,7 @@ import '../data/models.dart';
 import 'antropometria_oms.dart';
 import 'classificacao.dart';
 import 'relatorio_avaliacao.dart';
+import 'zscore_avaliacao.dart';
 
 /// Indicador que não entrou na classificação, com o motivo (edema, posição
 /// inadequada, fora da tabela).
@@ -120,3 +121,43 @@ Situacao situacaoDe(Gravidade gravidade, Desvio desvio) => switch (gravidade) {
   Gravidade.risco || Gravidade.grave =>
     desvio == Desvio.excesso ? Situacao.risco : Situacao.abaixo,
 };
+
+/// Resultado de uma avaliação já salva, para reabrir a tela 07 pelo
+/// Histórico ou pelos Dados da criança. Recalcula pelas [tabelas] com as
+/// medidas, a posição e o edema gravados. Nulo sem nascimento ou quando a
+/// avaliação não tem o que classificar.
+ResultadoNutricional? resultadoDaAvaliacao(
+  TabelasOms tabelas,
+  Crianca crianca,
+  Avaliacao a,
+) {
+  final nascimento = crianca.nascimento;
+  if (nascimento == null) return null;
+  final edema = a.edema ?? false;
+  final validacao = tabelas.validar(
+    sexo: crianca.sexo == Sexo.feminino ? SexoOms.feminino : SexoOms.masculino,
+    nascimento: nascimento,
+    medicao: a.data,
+    hoje: a.data,
+    pesoKg: a.pesoKg,
+    alturaCm: a.alturaCm,
+    posicao: posicaoDaAvaliacao(a, idadeDias: idadeEmDias(nascimento, a.data)),
+    edema: edema,
+  );
+  return montarResultadoNutricional(
+    criancaId: crianca.id,
+    validacao: validacao,
+    dataAvaliacao: a.data,
+    nascimento: nascimento,
+    edema: edema,
+    relatorio: montarRelatorioAvaliacao(
+      crianca: crianca,
+      nascimento: nascimento,
+      dataAvaliacao: a.data,
+      validacao: validacao,
+      pesoKg: a.pesoKg,
+      alturaCm: a.alturaCm,
+      edema: edema,
+    ),
+  );
+}

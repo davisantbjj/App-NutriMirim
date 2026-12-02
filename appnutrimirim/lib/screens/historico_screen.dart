@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../repositories/repositorios.dart';
 import '../routes.dart';
+import 'avaliacao/resultado_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/bottom_nav.dart';
@@ -148,65 +149,100 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
               key: ValueKey(a.id),
               padding: const EdgeInsets.only(bottom: 8),
               child: AppCard(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                onTap: () => Navigator.pushNamed(
-                  context,
-                  Routes.dadosCrianca,
-                  arguments: a.criancaId,
-                ),
-                child: Row(
+                padding: EdgeInsets.zero,
+                onTap: () => abrirResultadoDaAvaliacao(context, a),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _NomeCrianca(
-                            id: a.criancaId,
-                            nome: nomes[a.criancaId],
-                          ),
-                          Text(
-                            formatarData(a.data),
-                            style: TextStyle(
-                              color: context.cores.textoSecundario,
-                              fontSize: 12,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _NomeCrianca(
+                                  id: a.criancaId,
+                                  nome: nomes[a.criancaId],
+                                ),
+                                Text(
+                                  formatarData(a.data),
+                                  style: TextStyle(
+                                    color: context.cores.textoSecundario,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                Text(
+                                  'Peso: ${formatarNumero(a.pesoKg)} kg  |  Altura: ${formatarAltura(a.alturaCm)}',
+                                  style: TextStyle(
+                                    color: context.cores.textoSecundario,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (autorDaAvaliacao(a) case final autor?)
+                                  Text(
+                                    autor,
+                                    style: TextStyle(
+                                      color: context.cores.textoSecundario,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                if (a.pendenteEnvio) const _PendenteEnvio(),
+                              ],
                             ),
                           ),
-                          Text(
-                            'Peso: ${formatarNumero(a.pesoKg)} kg  |  Altura: ${formatarAltura(a.alturaCm)}',
-                            style: TextStyle(
-                              color: context.cores.textoSecundario,
-                              fontSize: 12,
-                            ),
-                          ),
-                          if (autorDaAvaliacao(a) case final autor?)
-                            Text(
-                              autor,
-                              style: TextStyle(
-                                color: context.cores.textoSecundario,
-                                fontSize: 12,
-                              ),
-                            ),
-                          if (a.pendenteEnvio) const _PendenteEnvio(),
+                          const SizedBox(width: 8),
+                          StatusBadge(a.situacao, dense: true),
                         ],
                       ),
                     ),
-                    StatusBadge(a.situacao, dense: true),
-                    IconButton(
-                      tooltip: 'Corrigir avaliação',
-                      icon: Icon(
-                        Icons.edit_outlined,
-                        color: context.cores.icone,
-                      ),
-                      onPressed: () => Navigator.pushNamed(
-                        context,
-                        Routes.registroMedidas,
-                        arguments: a,
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 20,
-                      color: context.cores.icone,
+                    Divider(height: 1, color: context.cores.bordaSuave),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size.fromHeight(40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              textStyle: const TextStyle(fontSize: 13),
+                              shape: const RoundedRectangleBorder(),
+                            ),
+                            onPressed: () =>
+                                abrirResultadoDaAvaliacao(context, a),
+                            icon: const Icon(
+                              Icons.assessment_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Ver resultado'),
+                          ),
+                        ),
+                        SizedBox(
+                          height: 24,
+                          child: VerticalDivider(
+                            width: 1,
+                            color: context.cores.bordaSuave,
+                          ),
+                        ),
+                        Expanded(
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size.fromHeight(40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              textStyle: const TextStyle(fontSize: 13),
+                              shape: const RoundedRectangleBorder(),
+                            ),
+                            onPressed: () => Navigator.pushNamed(
+                              context,
+                              Routes.registroMedidas,
+                              arguments: a,
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('Corrigir'),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
