@@ -235,14 +235,14 @@ void main() {
       expect(find.text(Situacao.normal.label), findsOneWidget);
     });
 
-    testWidgets('tocar no item abre os dados da criança certa', (t) async {
+    testWidgets('cada item tem "Ver resultado" e "Corrigir"', (t) async {
       await _duasCriancas();
       await _abrir(t, args: 'b1');
-      await t.tap(find.text('Bia Teste'));
+      expect(find.text('Ver resultado'), findsOneWidget);
+      expect(find.text('Corrigir'), findsOneWidget);
+      await t.tap(find.text('Corrigir'));
       await t.pumpAndSettle();
-      expect(find.text('Dados da criança'), findsOneWidget);
-      expect(find.text('Bia Teste'), findsOneWidget);
-      expect(find.text('Ana Teste'), findsNothing);
+      expect(find.textContaining('Conferência das medidas'), findsOneWidget);
     });
 
     testWidgets('criança inexistente não quebra a lista', (t) async {

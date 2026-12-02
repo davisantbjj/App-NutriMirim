@@ -8,6 +8,7 @@ import 'fontes.dart';
 import 'package:appnutrimirim/data/models.dart';
 import 'package:appnutrimirim/repositories/repositorios.dart';
 import 'package:appnutrimirim/routes.dart';
+import 'package:appnutrimirim/widgets/common.dart';
 import 'package:appnutrimirim/screens/crianca/curva_crescimento_screen.dart';
 import 'package:appnutrimirim/screens/crianca/dados_crianca_screen.dart';
 import 'package:appnutrimirim/screens/crianca/lista_criancas_screen.dart';
@@ -369,6 +370,19 @@ void main() {
       testWidgets('dados da criança (destaque) em ${escala}x', (t) async {
         await _ir(t, const DadosCriancaScreen(), escala: escala);
         expect(t.takeException(), isNull);
+        // Os botões do rodapé ficam dentro do cartão da última avaliação.
+        final cartao = t.getRect(find.byType(LastEvaluationCard));
+        for (final texto in ['Ver resultado', 'Ver histórico']) {
+          final botao = t.getRect(
+            find.ancestor(
+              of: find.text(texto),
+              matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+            ),
+          );
+          expect(botao.left, greaterThanOrEqualTo(cartao.left + 4));
+          expect(botao.right, lessThanOrEqualTo(cartao.right - 4));
+          expect(botao.bottom, lessThanOrEqualTo(cartao.bottom));
+        }
       });
 
       testWidgets('dados da criança com dados longos em ${escala}x', (t) async {

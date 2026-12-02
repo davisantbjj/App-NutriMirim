@@ -286,6 +286,9 @@ void main() {
         expect(a.desnutricao, isTrue);
         expect(a.situacao, Situacao.abaixo);
       }
+      // Salvar não navega: o "Ver resultado" aparece e o form trava.
+      expect(find.text('Salvar avaliação'), findsNothing);
+      await _tocar(t, 'Ver resultado');
       expect(find.text('RESULTADO'), findsOneWidget);
     });
   }

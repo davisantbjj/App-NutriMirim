@@ -10,6 +10,7 @@ import '../../theme/app_palette.dart';
 import '../../widgets/bottom_nav.dart';
 import '../../widgets/common.dart';
 import '../../widgets/estado_assincrono.dart';
+import '../avaliacao/resultado_screen.dart';
 import '../../utils/formatters.dart';
 
 /// TELA 10 — Dados da criança.
@@ -69,15 +70,46 @@ class DadosCriancaScreen extends StatelessWidget {
               fontSize: 12,
             ),
           ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pushNamed(context, Routes.historico, arguments: c.id),
-            child: const Text(
-              'Ver histórico',
-              style: TextStyle(
-                decoration: TextDecoration.underline,
-                fontSize: 14,
-              ),
+          const SizedBox(height: 8),
+          // Margem lateral: o rodapé do cartão não tem padding próprio, e sem
+          // ela os botões encostavam/passavam da borda.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: _botaoCompacto,
+                    onPressed: () => abrirResultadoDaAvaliacao(
+                      context,
+                      ultima,
+                      crianca: c,
+                      carregarTabelas: carregarTabelas,
+                    ),
+                    icon: const Icon(Icons.assessment_outlined, size: 16),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Ver resultado'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: _botaoCompacto,
+                    onPressed: () => Navigator.pushNamed(
+                      context,
+                      Routes.historico,
+                      arguments: c.id,
+                    ),
+                    icon: const Icon(Icons.history, size: 16),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Ver histórico'),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -204,9 +236,8 @@ class DadosCriancaScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
+                      // Sem e-mail: o cadastro não pede e-mail do responsável.
                       _contato(context, Icons.phone_outlined, r.telefone),
-                      const SizedBox(height: 6),
-                      _contato(context, Icons.mail_outline, r.email),
                     ],
             ),
           ),
@@ -264,3 +295,12 @@ class _ArrowButton extends StatelessWidget {
     );
   }
 }
+
+/// Botões do cartão da última avaliação: mais baixos que o padrão (48dp)
+/// para não pesar no celular.
+final _botaoCompacto = OutlinedButton.styleFrom(
+  minimumSize: const Size.fromHeight(40),
+  padding: const EdgeInsets.symmetric(horizontal: 8),
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+);

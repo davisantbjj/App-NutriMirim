@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
+import '../../data/oms_assets.dart';
+import '../../repositories/repositorios.dart';
+import '../../services/antropometria_oms.dart';
 import '../../routes.dart';
 import '../../services/classificacao.dart';
 import '../../services/relatorio_avaliacao.dart';
@@ -475,4 +478,35 @@ class _InfoBox extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Abre o Resultado (07) de uma avaliação já salva. Sem a criança, sem
+/// nascimento ou sem o que classificar, avisa em vez de abrir.
+Future<void> abrirResultadoDaAvaliacao(
+  BuildContext context,
+  Avaliacao avaliacao, {
+  Crianca? crianca,
+  Future<TabelasOms> Function()? carregarTabelas,
+}) async {
+  ResultadoNutricional? resultado;
+  try {
+    final c = crianca ?? await Repositorios.criancas.porId(avaliacao.criancaId);
+    final tabelas = await (carregarTabelas ?? carregarTabelasOms)();
+    if (c != null) resultado = resultadoDaAvaliacao(tabelas, c, avaliacao);
+  } catch (_) {
+    resultado = null;
+  }
+  if (!context.mounted) return;
+  if (resultado == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Não foi possível montar o resultado desta avaliação. Confira o '
+          'nascimento da criança e as medidas.',
+        ),
+      ),
+    );
+    return;
+  }
+  await Navigator.pushNamed(context, Routes.resultado, arguments: resultado);
 }

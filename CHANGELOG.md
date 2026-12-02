@@ -1,16 +1,18 @@
 ## [01/12/2026]
 
 ### Adicionado
-- Uso offline em campo: cadastro e avaliação salvam sem internet, ficam no aparelho e são enviados quando a rede volta. O app mostra o Resultado na hora e avisa "Salvo no aparelho".
+- Uso offline em campo: cadastro e avaliação salvam sem internet, ficam no aparelho e são enviados quando a rede volta. O app avisa "Salvo no aparelho" e libera o "Ver resultado" na hora.
 - Faixa de conexão no topo de todas as telas ("Sem internet" e quantos registros aguardam envio) e selo "Pendente de envio" no Histórico.
-- Relatório da avaliação em PDF (logo, dados da criança, medidas, z-scores e classificação), aberto pela tela de impressão do sistema para salvar, imprimir ou compartilhar. Botões no Registro de medidas e na Curva.
+- Relatório da avaliação em PDF (logo, dados da criança, medidas, z-scores e classificação), aberto pela tela de impressão do sistema para salvar, imprimir ou compartilhar. Botões no Resultado e na Curva.
 - Histórico mostra quem fez cada avaliação ("Ana Souza · ACS"), e a avaliação grava o papel do autor (`profissionalPapel`).
 - Dados da criança mostram idade, z-score e percentil de Peso/Idade da última avaliação.
+- "Ver resultado" nas avaliações já salvas: no Histórico de cada criança (com "Corrigir" ao lado, e tocar no item também abre o resultado) e no cartão da última avaliação em Dados da criança. O resultado é recalculado a partir das medidas gravadas.
 - Perfil guarda no aparelho a data da última sincronização.
-- Testes das regras com o payload completo que o app envia, testes do Histórico agrupado e do relatório com edema (534 testes do app e 84 das regras).
+- Testes das regras com o payload completo que o app envia, testes do Histórico agrupado, do relatório com edema e do "Ver resultado" de avaliação salva (539 testes do app e 84 das regras).
 
 ### Modificado
 - Histórico geral agrupado por criança: um cartão por criança com a última avaliação e quantas ela tem. Tocar abre os Dados da criança, e o histórico completo fica em "Ver histórico".
+- Registro de medidas: o botão de PDF saiu da tela (fica no Resultado), e salvar não pula mais para o Resultado. Depois de salvar aparece o cartão "Avaliação salva" com "Ver resultado" e "Voltar aos dados da criança", e o formulário trava para não gravar a mesma avaliação duas vezes. Botões e cartões novos em tamanho compacto para o celular.
 - Rotas protegidas exigem login, inclusive quando abertas direto pelo endereço no navegador.
 - Regras do Firestore: o resumo da criança é conferido com a avaliação real (`ultimaAvaliacaoId`), e UBS desativada fica só para leitura (exceto para o master).
 - Formulários do Cadastro e do Registro de medidas revalidam cada campo ao ser editado depois da 1ª tentativa de salvar.
@@ -25,6 +27,8 @@
 - Sem internet, salvar travava a tela em "Salvando…".
 - No navegador, entrar logo depois de sair mostrava "Não foi possível carregar seu perfil".
 - Botão "Sincronizar" do Perfil restaurado.
+- Dados da criança: os botões "Ver resultado" e "Ver histórico" passavam da borda do cartão da última avaliação no celular.
+- Dados da criança: saiu o ícone de e-mail do responsável, que aparecia vazio porque o cadastro não pede e-mail.
 
 ## [25/11/2026]
 

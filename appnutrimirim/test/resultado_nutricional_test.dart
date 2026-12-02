@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:appnutrimirim/data/models.dart';
+import 'package:appnutrimirim/repositories/memoria/avaliacoes_memoria.dart';
+import 'package:appnutrimirim/repositories/memoria/banco_memoria.dart';
+import 'package:appnutrimirim/repositories/memoria/criancas_memoria.dart';
 import 'package:appnutrimirim/routes.dart';
 import 'package:appnutrimirim/screens/avaliacao/registro_medidas_screen.dart';
 import 'package:appnutrimirim/screens/avaliacao/resultado_screen.dart';
@@ -276,8 +279,12 @@ void main() {
     });
   });
 
-  testWidgets('tela 06 abre a 07 com o resultado calculado', (t) async {
+  testWidgets('tela 06 salva e só então abre a 07 com o resultado', (t) async {
     Object? recebido;
+    final banco = BancoMemoria();
+    await t.runAsync(
+      () => CriancaRepositoryMemoria(banco).cadastrar(criancaTeste()),
+    );
     t.view.physicalSize = const Size(800, 1400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -287,6 +294,7 @@ void main() {
         home: RegistroMedidasScreen(
           crianca: criancaTeste(),
           carregarTabelas: () async => tabelas,
+          repositorio: AvaliacaoRepositoryMemoria(banco),
         ),
         routes: {
           Routes.resultado: (ctx) {
@@ -298,6 +306,12 @@ void main() {
     );
     await preencher(t, peso: '10,2');
     await validar(t);
+    expect(find.text('Ver resultado'), findsNothing);
+    await t.ensureVisible(find.text('Salvar avaliação'));
+    await t.tap(find.text('Salvar avaliação'));
+    await t.pumpAndSettle();
+    expect(banco.avaliacoes, hasLength(1));
+    expect(find.text('RESULTADO'), findsNothing);
     await t.ensureVisible(find.text('Ver resultado'));
     await t.tap(find.text('Ver resultado'));
     await t.pumpAndSettle();
@@ -324,5 +338,66 @@ void main() {
     await validar(t);
     expect(find.text('Validação OMS'), findsOneWidget);
     expect(find.text('Ver resultado'), findsNothing);
+  });
+
+  group('avaliação já salva', () {
+    Avaliacao salva({double peso = 10.2, bool? edema = false}) => Avaliacao(
+      criancaId: 'crianca-teste',
+      data: DateUtils.dateOnly(DateTime.now()),
+      pesoKg: peso,
+      alturaCm: 78,
+      situacao: Situacao.normal,
+      tipoMedida: 'deitado',
+      edema: edema,
+    );
+
+    test('recalcula o resultado com o relatório', () {
+      final r = resultadoDaAvaliacao(tabelas, criancaTeste(), salva());
+      expect(r, isNotNull);
+      expect(r!.criancaId, 'crianca-teste');
+      expect(r.relatorio?.pesoKg, 10.2);
+    });
+
+    test('sem nascimento ou medida a conferir não monta resultado', () {
+      final c = criancaTeste();
+      final semNascimento = Crianca(
+        id: c.id,
+        nome: c.nome,
+        sexo: c.sexo,
+        bairro: c.bairro,
+        cadastradoEm: c.cadastradoEm,
+      );
+      expect(resultadoDaAvaliacao(tabelas, semNascimento, salva()), isNull);
+      expect(resultadoDaAvaliacao(tabelas, c, salva(peso: 100)), isNull);
+    });
+
+    testWidgets('"Ver resultado" abre a 07 da avaliação', (t) async {
+      Object? recebido;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () => abrirResultadoDaAvaliacao(
+                ctx,
+                salva(),
+                crianca: criancaTeste(),
+                carregarTabelas: () async => tabelas,
+              ),
+              child: const Text('Ver resultado'),
+            ),
+          ),
+          routes: {
+            Routes.resultado: (ctx) {
+              recebido = ModalRoute.of(ctx)!.settings.arguments;
+              return const Scaffold(body: Text('RESULTADO'));
+            },
+          },
+        ),
+      );
+      await t.tap(find.text('Ver resultado'));
+      await t.pumpAndSettle();
+      expect(find.text('RESULTADO'), findsOneWidget);
+      expect(recebido, isA<ResultadoNutricional>());
+    });
   });
 }

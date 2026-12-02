@@ -31,6 +31,7 @@ Os prompts que mais funcionaram tinham quatro coisas: **contexto** (ler o `CONTE
 | Limitar o que a IA pode fazer sozinha | "Verifique e não publique nada antes de me avisar" · "nunca faça o commit" | O integrante revisa e commita com a própria conta |
 | Pedir para testar o app de verdade | "Teste tudo e revise o código para ver se existe algum erro." | O teste de ponta a ponta no emulador achou o erro mais grave do projeto (seção 3, item 1), que os testes automáticos não pegavam |
 | Pedir um plano antes do código | "Quero agora apenas o que precisa ser feito, o passo a passo e quanto tempo levaria" | O grupo priorizou o que cabia antes da entrega |
+| Descrever o fluxo esperado, não a implementação | "Na parte de salvar a avaliação não precisa ter o 'Gerar relatório' ali. Outra coisa: também deveria salvar e depois aparecer o 'Ver resultado'. Essa opção de 'Ver resultado' também deveria estar na avaliação." | A IA mudou o fluxo (PDF só no Resultado, "Ver resultado" só depois de salvar e também nas avaliações salvas) sem o integrante precisar dizer quais telas ou widgets alterar |
 
 ## 3. Erros gerados pela IA e como o grupo resolveu
 
@@ -49,6 +50,8 @@ Os prompts que mais funcionaram tinham quatro coisas: **contexto** (ler o `CONTE
 | 11 | **Build web quebrado depois de trocar o `share_plus` pelo `printing`**: o cache do build ainda procurava o pacote removido. | Teste do app (01/12) | `flutter clean`; a dica foi registrada no `README.md` |
 | 12 | **Trabalho de outra pessoa desfeito ao resolver conflitos**: o PR #38 apagou duas linhas da tabela de prompts, e uma sessão de trabalho terminou com 122 arquivos marcados como excluídos no Git. | Revisão do diff no PR | Linhas restauradas no PR #39; arquivos restaurados antes do commit. Desde então, o integrante confere o `git diff` antes de commitar |
 | 13 | **Arquivo salvo com BOM UTF-8** e linhas em branco que quebravam a tabela do contexto. | Revisão (25/11 e 26/11) | Corrigido nos PRs #33 e #45 |
+| 14 | **Botões passando da borda do cartão em Dados da criança.** A IA colocou "Ver resultado" e "Ver histórico" no rodapé do cartão da última avaliação, que não tem margem lateral. Os testes de overflow passavam: nada estourava, os botões só encostavam e passavam da borda. | O integrante viu no celular (01/12) | Margem lateral no rodapé, texto dos botões que encolhe com fonte grande e um teste que confere se os botões ficam dentro do cartão (360 dp, fonte 1,3x e 2x) |
+| 15 | **A IA fez além do pedido.** No redesenho do "Ver resultado", o agente de front-end também mudou o toque no cartão do Histórico (antes abria os Dados da criança, agora abre o resultado) e criou o botão "Voltar aos dados da criança". | Revisão do `git diff` antes do commit (01/12) | O integrante avaliou as mudanças e decidiu mantê-las; reforça a regra de conferir o diff antes de commitar |
 
 **O que o grupo aprendeu:** os testes automáticos só pegam o que alguém pensou em testar. Os erros mais graves (1, 2 e 7) só apareceram quando o app foi usado de verdade: com o Firebase (ou o emulador), sem internet, saindo e entrando. Toda correção ganhou um teste para não voltar.
 
