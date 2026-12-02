@@ -7,6 +7,7 @@ import 'package:appnutrimirim/screens/avaliacao/registro_medidas_screen.dart';
 import 'package:appnutrimirim/screens/avaliacao/resultado_screen.dart';
 import 'package:appnutrimirim/services/antropometria_oms.dart';
 import 'package:appnutrimirim/services/classificacao.dart';
+import 'package:appnutrimirim/services/relatorio_avaliacao.dart';
 import 'package:appnutrimirim/services/resultado_nutricional.dart';
 import 'package:appnutrimirim/theme/app_theme.dart';
 import 'antropometria_oms_test.dart' show lerTabelas;
@@ -42,12 +43,14 @@ void main() {
   ResultadoNutricional? montar(
     ValidacaoAntropometrica v, {
     bool edema = false,
+    RelatorioAvaliacao? relatorio,
   }) => montarResultadoNutricional(
     criancaId: 'c1',
     validacao: v,
     dataAvaliacao: _medicao,
     nascimento: _nascimento,
     edema: edema,
+    relatorio: relatorio,
   );
 
   group('montarResultadoNutricional', () {
@@ -122,7 +125,11 @@ void main() {
   });
 
   group('Tela 07 — Resultado', () {
-    Future<List<Object?>> abrir(WidgetTester t, Object? args) async {
+    Future<List<Object?>> abrir(
+      WidgetTester t,
+      Object? args, {
+      Future<void> Function(RelatorioAvaliacao)? abrirRelatorio,
+    }) async {
       final curva = <Object?>[];
       t.view.physicalSize = const Size(1080, 2400);
       t.view.devicePixelRatio = 3;
@@ -144,7 +151,7 @@ void main() {
           onGenerateInitialRoutes: (_) => [
             MaterialPageRoute(
               settings: RouteSettings(arguments: args),
-              builder: (_) => const ResultadoScreen(),
+              builder: (_) => ResultadoScreen(abrirRelatorio: abrirRelatorio),
             ),
           ],
         ),
@@ -211,6 +218,38 @@ void main() {
       expect(curva, ['c1']);
     });
 
+    testWidgets('gera o relatório em PDF da avaliação (RF10)', (t) async {
+      final v = validar_();
+      final relatorio = montarRelatorioAvaliacao(
+        crianca: criancaTeste(),
+        nascimento: _nascimento,
+        dataAvaliacao: _medicao,
+        validacao: v,
+        pesoKg: 10.2,
+        alturaCm: 78,
+      );
+      RelatorioAvaliacao? aberto;
+      await abrir(
+        t,
+        montar(v, relatorio: relatorio),
+        abrirRelatorio: (r) async => aberto = r,
+      );
+      await t.scrollUntilVisible(find.text('Gerar relatório (PDF)'), 200);
+      await t.drag(find.byType(ListView), const Offset(0, -300));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Gerar relatório (PDF)'));
+      await t.pumpAndSettle();
+      expect(aberto, same(relatorio));
+    });
+
+    testWidgets('sem relatório não mostra o botão', (t) async {
+      await abrir(t, montar(validar_()));
+      expect(
+        find.text('Gerar relatório (PDF)', skipOffstage: false),
+        findsNothing,
+      );
+    });
+
     testWidgets('cabe em 360 dp com fonte ampliada', (t) async {
       t.view.physicalSize = const Size(360, 800);
       t.view.devicePixelRatio = 1;
@@ -265,6 +304,10 @@ void main() {
     expect(find.text('RESULTADO'), findsOneWidget);
     expect(recebido, isA<ResultadoNutricional>());
     expect((recebido! as ResultadoNutricional).criancaId, 'crianca-teste');
+    final relatorio = (recebido! as ResultadoNutricional).relatorio;
+    expect(relatorio, isNotNull);
+    expect(relatorio!.criancaNome, criancaTeste().nome);
+    expect(relatorio.pesoKg, 10.2);
   });
 
   testWidgets('tela 06 não oferece resultado com medida a conferir', (t) async {

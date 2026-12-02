@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../data/models.dart';
 import '../../routes.dart';
 import '../../services/classificacao.dart';
+import '../../services/relatorio_avaliacao.dart';
+import '../../services/relatorio_impressao.dart';
 import '../../services/resultado_nutricional.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_palette.dart';
@@ -16,7 +18,10 @@ import '../../widgets/estado_assincrono.dart';
 ///
 /// Recebe um [ResultadoNutricional] pela rota (aberta pela tela 06).
 class ResultadoScreen extends StatefulWidget {
-  const ResultadoScreen({super.key});
+  const ResultadoScreen({super.key, this.abrirRelatorio});
+
+  /// Substitui a tela de impressão do PDF nos testes.
+  final Future<void> Function(RelatorioAvaliacao relatorio)? abrirRelatorio;
 
   @override
   State<ResultadoScreen> createState() => _ResultadoScreenState();
@@ -248,6 +253,22 @@ class _ResultadoScreenState extends State<ResultadoScreen> {
               ],
             ),
           ),
+          if (r.relatorio != null) ...[
+            const SizedBox(height: 16),
+            // RF10: o relatório também sai daqui, depois de ver o resultado.
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: () => abrirRelatorioPdf(
+                context,
+                r.relatorio!,
+                abrirRelatorio: widget.abrirRelatorio,
+              ),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Gerar relatório (PDF)'),
+            ),
+          ],
           const SizedBox(height: 16),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(

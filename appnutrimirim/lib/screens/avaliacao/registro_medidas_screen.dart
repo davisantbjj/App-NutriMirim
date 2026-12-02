@@ -523,6 +523,7 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
             dataAvaliacao: dataAvaliacao,
             nascimento: _nascimento,
             edema: _edema ?? false,
+            relatorio: _montarRelatorio(resultado),
           );
     return Padding(
       key: _resultadoKey,
@@ -614,20 +615,16 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
     );
   }
 
-  Future<void> _gerarRelatorio(ValidacaoAntropometrica resultado) async {
+  /// Relatório da avaliação validada; nulo sem criança, nascimento ou data.
+  /// Vai também para o Resultado (07), que tem o próprio botão de gerar.
+  RelatorioAvaliacao? _montarRelatorio(ValidacaoAntropometrica resultado) {
     final crianca = _crianca;
     final nascimento = _nascimento;
     final dataAvaliacao = _dataEscolhida;
     if (crianca == null || nascimento == null || dataAvaliacao == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Informe os dados da criança e da avaliação.'),
-        ),
-      );
-      return;
+      return null;
     }
-
-    final relatorio = montarRelatorioAvaliacao(
+    return montarRelatorioAvaliacao(
       crianca: crianca,
       nascimento: nascimento,
       dataAvaliacao: dataAvaliacao,
@@ -636,6 +633,18 @@ class _RegistroMedidasScreenState extends State<RegistroMedidasScreen> {
       alturaCm: interpretarMedida(_altura.text),
       edema: _edema ?? false,
     );
+  }
+
+  Future<void> _gerarRelatorio(ValidacaoAntropometrica resultado) async {
+    final relatorio = _montarRelatorio(resultado);
+    if (relatorio == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe os dados da criança e da avaliação.'),
+        ),
+      );
+      return;
+    }
 
     await abrirRelatorioPdf(
       context,
