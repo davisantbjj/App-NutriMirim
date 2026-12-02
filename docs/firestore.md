@@ -49,7 +49,7 @@ Convenções:
 | `nome` | string (2 a 120) | sim | Nome da UBS. |
 | `endereco` | string (até 200) | não | Endereço. |
 | `municipio` | string (2 a 80) | sim | Município. |
-| `ativa` | bool | sim | `false` impede novos cadastros e avaliações nessa UBS (os dados continuam legíveis). |
+| `ativa` | bool | sim | `false` deixa a UBS só para leitura: impede novos cadastros e avaliações e, para quem não é master, a edição de crianças, a correção e a exclusão de avaliações e o resumo. Os dados continuam legíveis. Gravações feitas offline antes da desativação são recusadas quando o celular sincroniza. |
 | `criadoEm` | timestamp | sim | Servidor; imutável. |
 | `atualizadoEm` | timestamp | sim | Servidor; muda a cada edição. |
 
@@ -97,6 +97,7 @@ As regras não conferem se cada id de `ubsIds` existe em `ubs` (limite de leitur
 | `ativa` | bool | sim | `false` = cadastro desativado (exclusão lógica). |
 | `ultimaSituacao` | string (enum) | não | Situação da última avaliação (resumo para listas). |
 | `ultimaAvaliacaoEm` | timestamp | não | Data da última avaliação (resumo). |
+| `ultimaAvaliacaoId` | string | não | Id da avaliação copiada no resumo; as regras conferem situação e data com ela. |
 | `versao` | int | sim | Contador de edições: 0 na criação, +1 a cada edição de dados. |
 | `criadoPor` | string | sim | `uid` de quem cadastrou; imutável. |
 | `criadoEm` | timestamp | sim | Servidor; imutável. |
@@ -117,7 +118,7 @@ Mapa `responsavel` (só estes campos, sem aninhar mais nada):
 ### Edição, desativação e resumo
 
 - **Edição de dados e desativação (`ativa: false`)**: `versao` sobe +1, exige `motivoAlteracao`, `alteradoPor` (= quem está logado), `alteradoEm` (= servidor) e a criação, **no mesmo lote**, do log `criancas/{id}/alteracoes/{versao}` (ver "Logs de auditoria"). `ubsId`, `criadoPor`, `criadoEm` e `cadastradoEm` não mudam.
-- **Resumo da última avaliação**: o repositório atualiza `ultimaSituacao` e `ultimaAvaliacaoEm` no **mesmo lote** que grava a avaliação. Essa atualização só pode mudar esses 2 campos mais `atualizadoEm`, e **não** exige motivo, versão nem log. Só vale para criança ativa. As regras não conferem se o resumo bate com a avaliação (quem altera o resumo é qualquer profissional da UBS).
+- **Resumo da última avaliação**: o repositório atualiza `ultimaSituacao` e `ultimaAvaliacaoEm` no **mesmo lote** que grava a avaliação. Essa atualização só pode mudar esses 2 campos, `ultimaAvaliacaoId` e `atualizadoEm`, e **não** exige motivo, versão nem log. Só vale para criança ativa. As regras conferem, com `getAfter` (vale no mesmo lote do registro), que `ultimaAvaliacaoId` aponta para uma avaliação desta criança e UBS, não excluída, com a mesma `situacao` e `data`. Enquanto a avaliação do resumo atual continuar valendo, o resumo não pode voltar para uma avaliação mais antiga nem ser apagado; depois de uma correção que mude a data ou de uma exclusão, o repositório refaz o resumo a partir da avaliação mais recente que sobrou. Resumo antigo sem `ultimaAvaliacaoId` não é conferido até ser regravado.
 
 ## `avaliacoes/{id}`
 
@@ -127,6 +128,7 @@ Mapa `responsavel` (só estes campos, sem aninhar mais nada):
 | `criancaId` | string | sim | Id em `criancas` (deve existir, da mesma UBS e **ativa**). Imutável. |
 | `profissionalId` | string | sim | `uid` do autor (quem está logado). Imutável. |
 | `profissionalNome` | string | sim | Cópia do `nome` do perfil (as regras conferem), para exibir no histórico. Imutável. |
+| `profissionalPapel` | string (enum) | não | Cópia do `papel` do perfil (as regras conferem), para o histórico mostrar "Ana Souza · ACS". Ausente nas avaliações gravadas antes de 26/11/2026. Imutável. |
 | `microarea` | string | não | Microárea do profissional no momento (RF18). Na criação deve ser ausente/nula ou igual à `microarea` do perfil (o master pode informar qualquer uma). Imutável. |
 | `data` | timestamp | sim | Data/hora da medição (de 2000-01-01 até 1 dia à frente). |
 | `pesoKg` | number | sim | De 0,5 a 60 kg. |
@@ -152,6 +154,7 @@ Mapa `responsavel` (só estes campos, sem aninhar mais nada):
   "criancaId": "AbC123",
   "profissionalId": "uidDaAna",
   "profissionalNome": "Ana Souza",
+  "profissionalPapel": "acs",
   "microarea": "03",
   "data": "<timestamp 2026-11-11 09:30>",
   "pesoKg": 12.5,
@@ -202,7 +205,7 @@ Quem lê: profissionais da UBS do documento principal e o master. `collectionGro
 
 ## Pendências conhecidas das regras (para a task dos repositórios)
 
-- **Resumo da criança forjável:** `ultimaSituacao`/`ultimaAvaliacaoEm` podem ser alterados sem log por qualquer profissional da UBS. Correção futura: gravar também `ultimaAvaliacaoId` na criança e conferir, com `getAfter` da avaliação no mesmo lote, que o resumo bate com ela; ou calcular o resumo numa Cloud Function. Até lá, as telas devem tratar o resumo como dica e não como fonte de verdade (a verdade são as avaliações).
+- ~~**Resumo da criança forjável:**~~ _(Corrigido em 26/11/2026: o resumo grava `ultimaAvaliacaoId` e as regras conferem com a avaliação; ver "Resumo da última avaliação".)_ `ultimaSituacao`/`ultimaAvaliacaoEm` podem ser alterados sem log por qualquer profissional da UBS. Correção futura: gravar também `ultimaAvaliacaoId` na criança e conferir, com `getAfter` da avaliação no mesmo lote, que o resumo bate com ela; ou calcular o resumo numa Cloud Function. Até lá, as telas devem tratar o resumo como dica e não como fonte de verdade (a verdade são as avaliações).
 
 ## Exclusão
 
@@ -219,7 +222,7 @@ O app **não apaga** nada (`allow delete: if false`). "Excluir" criança é `ati
 | `criancas` | `ubsId` ↑, `ativa` ↑, `nomeBusca` ↑ | Lista de cadastros ativos ordenada por nome. |
 | `criancas` | `ubsId` ↑, `nomeBusca` ↑ | Lista ordenada por nome, com ou sem inativos. |
 
-Consultas de profissional **precisam** incluir `ubsId` com `==` ou `in` usando só UBS da própria lista (o `in` aceita até 30 valores; testado com 2 UBS). Consulta sem `ubsId`, com `!=`, só por `criancaId` ou só por CPF é negada. Para vários `ubsIds`, use `where('ubsId', 'in', ubsIds)`. O master pode consultar sem filtro.
+Consultas de profissional **precisam** incluir `ubsId` com `==` ou `in` usando só UBS da própria lista (o `in` aceita até 30 valores; testado com 2 UBS). **Limite de UBS por profissional:** os repositórios usam `where('ubsId', whereIn: sessao.ubsIds)` (`criancas_firestore.dart` e `avaliacoes_firestore.dart`), que dá erro com mais de 30 ids. As regras já limitam `ubsIds` a 20 quando o perfil é gravado pelo app, mas o perfil criado pelo Console não passa pelas regras: quem cadastra deve respeitar o limite de 20 (ver `cadastro-de-profissionais.md`). Se um dia um profissional precisar de mais de 30 UBS, dividir a consulta em lotes de 30 e juntar os resultados. Consulta sem `ubsId`, com `!=`, só por `criancaId` ou só por CPF é negada. Para vários `ubsIds`, use `where('ubsId', 'in', ubsIds)`. O master pode consultar sem filtro.
 
 ### Busca (RF11)
 
@@ -227,28 +230,74 @@ A busca por nome parcial é feita **no app**: consulte as crianças da(s) UBS (`
 
 ## Mapeamento `models.dart` ↔ Firestore
 
+Como as classes de domínio do Dart (`lib/data/models.dart`) viram documentos do Firestore. A conversão fica num lugar só, `lib/repositories/firestore/conversoes.dart` (`criancaParaMap`/`criancaDeMap`, `avaliacaoParaMap`/`avaliacaoDeMap`, `indicadoresParaMap`/`indicadoresDeMap`); as telas nunca leem o Firestore direto. Conferido no código em 01/12/2026.
+
+```mermaid
+flowchart LR
+    subgraph Dart["Dart (lib/data/models.dart)"]
+        C["Crianca"] --- R["Responsavel"]
+        A["Avaliacao"] --- I["Indicador (x4)"]
+        S["SessaoProfissional"]
+    end
+    subgraph FS["Firestore"]
+        CC["criancas/{id}"] --- CR["responsavel (mapa)"]
+        CC --- CL["criancas/{id}/alteracoes/{versao}"]
+        AA["avaliacoes/{id}"] --- AI["indicadores (mapa pi, ei, pe, imci)"]
+        AA --- AL["avaliacoes/{id}/alteracoes/{versao}"]
+        PP["profissionais/{uid}"]
+        UU["ubs/{id}"]
+    end
+    C -->|criancaParaMap| CC
+    R -->|responsavelParaMap| CR
+    A -->|avaliacaoParaMap| AA
+    I -->|indicadoresParaMap| AI
+    PP -->|SessaoService.carregar| S
+    UU -->|nomes das UBS| S
+```
+
+### `Crianca` ↔ `criancas/{id}`
+
 | Modelo Dart | Firestore | Observação |
 | --- | --- | --- |
-| `Crianca.id` | id do documento em `criancas` | Gerado no cliente com `collection.doc().id` (funciona offline). |
-| `Crianca.nome` | `nome` | O repositório também grava `nomeBusca`. |
+| `Crianca.id` | id do documento | Gerado no cliente com `collection.doc().id` (funciona offline). |
+| `Crianca.nome` | `nome` e `nomeBusca` | `nomeBusca` é o nome sem acento e em minúsculas, para a busca. |
+| `Crianca.cpf` | `cpf` | Opcional; 11 dígitos. |
 | `Crianca.sexo` (`Sexo`) | `sexo` | `.name`: `masculino`/`feminino`. |
 | `Crianca.bairro`, `endereco` | `bairro`, `endereco` | Texto. |
-| `Crianca.ubs` (nome) | `ubsId` | O modelo guarda o **nome** da UBS; no Firestore vai o **id** da UBS. O nome vem de `ubs/{id}.nome`. |
-| `Crianca.cadastradoEm` (`DateTime`) | `cadastradoEm` (`aaaa-mm-dd`) | Formatar a data **local**; ao ler, montar `DateTime` local (sem converter fuso). |
-| `Crianca.nascimento` (`DateTime?`) | `nascimento` (`aaaa-mm-dd` ou `null`) | Idem. |
-| `Responsavel.nome` | `responsavel.nome` | |
-| `Responsavel.cpfMascarado` | `responsavel.cpf` | Gravar **11 dígitos**; a máscara é montada na tela. |
-| `Responsavel.telefone` | `responsavel.telefone` | Gravar só dígitos (10 ou 11). |
-| `Responsavel.email` | `responsavel.email` | Opcional. |
-| `Avaliacao.criancaId` | `criancaId` | |
+| `Crianca.ubs` (nome) | `ubsId` | O modelo guarda o **nome** da UBS; no Firestore vai o **id**, que vem da sessão (`ubsAtualId`). Ao ler, o nome vem de `SessaoProfissional.nomesUbs`. |
+| `Crianca.cadastradoEm` (`DateTime`) | `cadastradoEm` (`aaaa-mm-dd`) | Data **local** em texto; ao ler, `DateTime` local (sem converter fuso). |
+| `Crianca.nascimento` (`DateTime?`) | `nascimento` (`aaaa-mm-dd` ou ausente) | Idem. |
+| `Crianca.ativa` | `ativa` | Cadastro novo sempre `true`; desativar grava `false` com motivo e log. |
+| `Crianca.responsavel` (`Responsavel`) | `responsavel` (mapa) | `nome`, `cpf` (11 dígitos; a máscara é montada na tela), `telefone` (só dígitos) e `email` (opcional). |
+| — | `versao`, `criadoPor`, `criadoEm`, `atualizadoEm`, `alteradoPor`, `alteradoEm`, `motivoAlteracao` | Controle e auditoria, preenchidos pelo repositório (não existem no modelo). |
+| — | `ultimaSituacao`, `ultimaAvaliacaoEm`, `ultimaAvaliacaoId` | Resumo da última avaliação, gravado junto com ela e conferido pelas regras. |
+
+### `Avaliacao` ↔ `avaliacoes/{id}`
+
+| Modelo Dart | Firestore | Observação |
+| --- | --- | --- |
+| `Avaliacao.id` | id do documento | Gerado no cliente. |
+| `Avaliacao.criancaId` | `criancaId` | Associação com `criancas/{id}`. O `ubsId` é copiado da criança. |
 | `Avaliacao.data` (`DateTime`) | `data` (`Timestamp`) | |
 | `Avaliacao.pesoKg`, `alturaCm` | `pesoKg`, `alturaCm` | `double`. |
+| `Avaliacao.tipoMedida` | `tipoMedida` | `deitado` ou `em_pe`. |
+| `Avaliacao.edema` (`bool?`) | `edema` | Ausente nas avaliações antigas. |
 | `Avaliacao.situacao` (`Situacao`) | `situacao` | `.name`: `normal`/`atencao`/`risco`/`abaixo`. |
+| `Avaliacao.indicadores` (`Map<String, Indicador>`) | `indicadores` (mapa) | Chaves fixas `pi`, `ei`, `pe`, `imci`; cada uma `{zScore, situacao}`. `Indicador.nome` não é gravado (vem de `nomesIndicadores`). |
+| `Avaliacao.desnutricao`, `versaoTabelaOms` | `desnutricao`, `versaoTabelaOms` | |
+| `Avaliacao.retornoSugerido` (`DateTime?`) | `retornoSugerido` (`aaaa-mm-dd`) | Opcional. |
+| `Avaliacao.profissionalId`, `profissionalNome`, `profissionalPapel`, `microarea` | campos de mesmo nome | Vêm da **sessão** (`SessaoProfissional`), não da tela; as regras conferem com o perfil de quem está logado. |
+| `Avaliacao.excluida` | `excluida` e `motivoExclusao` | Exclusão lógica, com motivo e log. |
+| `Avaliacao.criadoEm` | `criadoEm` (`Timestamp` do servidor) | Base da janela de 15 minutos da correção. |
+| `Avaliacao.pendenteEnvio` | — (não é gravado) | Vem do `hasPendingWrites` do snapshot: salvo no aparelho e ainda não confirmado pelo servidor. |
+| — | `versao`, `atualizadoEm`, `alteradoPor`, `alteradoEm`, `motivoAlteracao` | Controle e auditoria, preenchidos pelo repositório. |
 
-Campos que o modelo **ainda não tem** e o repositório precisa adicionar:
+### Sessão e logs
 
-- `Crianca`: `nomeBusca`, `ativa`, `versao`, `criadoPor`, `criadoEm`, `atualizadoEm`, `alteradoPor`, `alteradoEm`, `motivoAlteracao`, `ultimaSituacao`, `ultimaAvaliacaoEm`.
-- `Avaliacao`: `id`, `ubsId`, `profissionalId`, `profissionalNome`, `microarea`, `tipoMedida`, `indicadores`, `desnutricao`, `versaoTabelaOms`, `retornoSugerido`, `excluida`, `motivoExclusao`, `versao`, `criadoEm`, `atualizadoEm`, `alteradoPor`, `alteradoEm`, `motivoAlteracao`. (`Indicador.nome` do modelo vira a chave `pi`/`ei`/`pe`/`imci`; `Indicador.zScore`/`situacao` vão em `{zScore, situacao}`.)
+| Dart | Firestore | Observação |
+| --- | --- | --- |
+| `SessaoProfissional` (`uid`, `nome`, `papel`, `ubsIds`, `microarea`, `nomesUbs`) | `profissionais/{uid}` e `ubs/{id}.nome` | Montada no login (`SessaoServiceFirestore.carregar`); não há classe `Profissional` nem `Ubs` no Dart. |
+| — | `criancas/{id}/alteracoes/{versao}` e `avaliacoes/{id}/alteracoes/{versao}` | Logs de auditoria (valores anteriores, motivo, quem e quando), criados pelo repositório no mesmo lote da alteração. |
 
 ## UBS no cadastro de criança (decisão pendente)
 

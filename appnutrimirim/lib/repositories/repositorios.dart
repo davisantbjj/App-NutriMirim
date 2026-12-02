@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import 'avaliacao_repository.dart';
 import 'crianca_repository.dart';
 import 'firestore/avaliacoes_firestore.dart';
 import 'firestore/criancas_firestore.dart';
+import 'firestore/offline.dart';
 import 'memoria/avaliacoes_memoria.dart';
 import 'memoria/banco_memoria.dart';
 import 'memoria/criancas_memoria.dart';
@@ -14,6 +16,10 @@ export 'crianca_repository.dart';
 export 'excecoes.dart';
 export 'memoria/banco_memoria.dart' show BancoMemoria, UsuarioAtual;
 export 'sessao_profissional.dart';
+
+/// Aviso das telas quando a gravação ficou no aparelho, sem rede.
+const mensagemSalvoNoAparelho =
+    'Salvo no aparelho. Será enviado quando houver internet.';
 
 /// Ponto de acesso único aos repositórios. As telas usam
 /// `Repositorios.criancas` e `Repositorios.avaliacoes`, nunca o Firebase.
@@ -38,6 +44,14 @@ class Repositorios {
   /// Profissional logado (papel, UBS, microárea), ou `null` sem login ou na
   /// memória sem sessão. Para o Perfil e as telas que dependem do papel.
   static SessaoProfissional? get sessao => _sessao;
+
+  /// Quantas gravações já estão no aparelho esperando a confirmação do
+  /// servidor (sem rede, elas são enviadas quando a internet voltar). Na
+  /// memória fica sempre 0. As telas usam para avisar "salvo no aparelho".
+  static ValueListenable<int> get gravacoesPendentes => gravacoesNaoConfirmadas;
+
+  /// Se a última gravação ficou na fila, sem confirmação do servidor.
+  static bool get haGravacoesPendentes => gravacoesNaoConfirmadas.value > 0;
 
   static CriancaRepository get criancas {
     _garantir();

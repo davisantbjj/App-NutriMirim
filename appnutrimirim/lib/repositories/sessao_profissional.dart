@@ -1,5 +1,18 @@
 /// Papéis de acesso (iguais ao campo `papel` de `profissionais/{uid}`).
-enum PapelProfissional { master, acs, medico, nutricionista }
+enum PapelProfissional {
+  master,
+  acs,
+  medico,
+  nutricionista;
+
+  /// Nome curto, para listas (ex.: "Ana Souza · ACS" no Histórico).
+  String get sigla => switch (this) {
+    PapelProfissional.master => 'Administrador',
+    PapelProfissional.acs => 'ACS',
+    PapelProfissional.medico => 'Médico(a)',
+    PapelProfissional.nutricionista => 'Nutricionista',
+  };
+}
 
 /// Quem está logado, como o repositório do Firestore precisa saber.
 /// O `SessaoService` (`lib/services/sessao_service.dart`) monta isto a

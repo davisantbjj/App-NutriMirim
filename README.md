@@ -87,9 +87,19 @@ O NutriMirim é um projeto voltado para a vigilância nutricional infantil, dese
 | --- | --- |
 | Alexandre Afonso Silva Virgens | `AuthService` com login por e-mail e senha, recuperação de senha, logout e sessão mantida (PR #28). Tratamento de todos os erros do login e proteção contra enumeração de e-mails na recuperação (PR #31). Configuração do Authentication no Console e criação do banco Firestore (São Paulo, modo produção). |
 | Davi Santana Lóz | Repositórios de crianças e avaliações (`lib/repositories/`), com uma versão em memória e outra com Firestore, e as telas lendo os dados pelos repositórios em vez do mock (PR #26). Login ligado ao Firestore pelo perfil do profissional, com o cache apagado ao sair (PR #35). Passo a passo do cadastro de profissionais (`docs/cadastro-de-profissionais.md`), contas de teste de cada papel, publicação das regras e dos índices, revisão e integração dos PRs da semana. |
-| Larissa Barbosa dos Santos | Cadastro e avaliações salvos pelos repositórios: cadastro e edição com motivo obrigatório, UBS de Referência com as UBS da sessão, registro de medidas com edema, indicadores, classificação e retorno, e correção da avaliação pelo Histórico em até 15 minutos com auditoria. CPF da criança e edema no Firestore, com as regras atualizadas e publicadas (branch `feat/larissa-cadastro-avaliacoes`, aguardando o PR). Diagrama de casos de uso (`docs/casos-de-uso.md`). |
+| Larissa Barbosa dos Santos | Cadastro e avaliações salvos pelos repositórios: cadastro e edição com motivo obrigatório, UBS de Referência com as UBS da sessão, registro de medidas com edema, indicadores, classificação e retorno, e correção da avaliação pelo Histórico em até 15 minutos com auditoria. CPF da criança e edema no Firestore, com as regras atualizadas e publicadas (PR #42, na `develop` em 26/11). Diagrama de casos de uso (`docs/casos-de-uso.md`). |
 | Lorena Reis Santos | Consultas e perfil por papel: Perfil com nome, papel, UBS e microárea reais, seletor de UBS para o médico, Lista e Início filtrados pela microárea do ACS (PR #39). |
 | Talita Santos das Virgens | Z-score pela OMS integrado ao Resultado e à Curva de crescimento: Registro de medidas abre o Resultado com a classificação calculada, e a Curva usa as tabelas LMS da OMS 2006 (PR #30). Testes do Histórico (filtro por criança, vazio, atualização ao vivo, conteúdo do item e estados de erro, PR #38). Diagrama de classes (`docs/diagrama-de-classes.md`). Atualização do README.md e do CHANGELOG.md. |
+
+## SEMANA 3 — TASKS DIFÍCEIS DO BACK-END E INTEGRAÇÃO - 01/12/2026
+
+| Integrante | Responsabilidade |
+| --- | --- |
+| Alexandre Afonso Silva Virgens | Configuração do e-mail de redefinição de senha no Firebase. Registro dos testes do `FirebaseAuthService`, da Abertura e do logout e do problema de salvar sem internet (PR #53). |
+| Davi Santana Lóz | Regras do Firestore: resumo da criança conferido com a avaliação real (PR #47), UBS desativada só para leitura (PR #51) e regras dentro do limite de 1000 expressões, que recusava salvar e corrigir avaliações (PR #55), com a publicação. Login exigido nas rotas protegidas (PR #50), cores do tema e fonte de 12 px no Login, Abertura e Início (PRs #48 e #49). Histórico geral agrupado por criança e edema no relatório PDF (PR #55). Lista única de pendências no `CONTEXTO_IA.md` (PR #52), teste do app de ponta a ponta no emulador e integração dos PRs. "Ver resultado" só depois de salvar a avaliação e também no Histórico e em Dados da criança, com o PDF só no Resultado. |
+| Larissa Barbosa dos Santos | Cadastro e avaliações pelos repositórios integrados na `develop` (PR #42). |
+| Lorena Reis Santos | Botão "Sincronizar" restaurado no Perfil (PR #41). |
+| Talita Santos das Virgens | Uso offline em campo: cadastro e avaliação salvam sem internet, faixa de conexão e selo "Pendente de envio" no Histórico. Relatório da avaliação em PDF. Autor de cada avaliação no Histórico, idade, z-score e percentil em Dados da criança, logout no navegador e ajustes nos formulários e na Curva (PR #54). |
 
 As tasks de cada integrante, o cronograma e o fluxo de branches estão detalhados no [`CONTEXTO_IA.md`](CONTEXTO_IA.md).
 
@@ -102,20 +112,50 @@ As tasks de cada integrante, o cronograma e o fluxo de branches estão detalhado
 | 3 | 25/11/2026 | Tasks difíceis do front-end e repositórios |
 | 4 | 01/12/2026 | Tasks difíceis do back-end, integração e entrega final do app |
 
+## Documentação (Unidade II)
+
+| Artefato | Arquivo |
+| --- | --- |
+| Diagrama de casos de uso | [`docs/casos-de-uso.md`](docs/casos-de-uso.md) |
+| Diagrama de classes (modelos de domínio) | [`docs/diagrama-de-classes.md`](docs/diagrama-de-classes.md) |
+| Modelagem do banco (coleções, regras e mapeamento Dart ↔ Firestore) | [`docs/firestore.md`](docs/firestore.md) |
+| Fluxo de navegação real | [`docs/fluxo-de-navegacao.md`](docs/fluxo-de-navegacao.md) |
+| Registro de uso de IA | [`docs/uso-de-ia.md`](docs/uso-de-ia.md) |
+| Escopo, EAP e sprints | [`docs/planejamento.md`](docs/planejamento.md) |
+| Requisitos, personas e estudo de caso | [`docs/requisitos.md`](docs/requisitos.md), [`docs/personas.md`](docs/personas.md), [`docs/estudo-de-caso.md`](docs/estudo-de-caso.md) |
+| Protótipos de baixa e alta fidelidade | [`docs/prototipoBaixaFidelidade.pdf`](docs/prototipoBaixaFidelidade.pdf), [`docs/prototipoAltaFidelidade.pdf`](docs/prototipoAltaFidelidade.pdf) |
+| Histórico de prompts e decisões | [`CONTEXTO_IA.md`](CONTEXTO_IA.md) |
+
 ## Como rodar o aplicativo
+
+No Windows, para abrir o emulador Android e executar o app, rode na raiz do repositório:
+
+```powershell
+.\rodar.cmd
+```
+
+Também é possível abrir `rodar.cmd` com dois cliques. O comando aguarda o Android iniciar e usa o emulador `Medium_Phone_API_37.0`; para outro dispositivo, passe `-Avd NOME_DO_EMULADOR`. Os caminhos dos SDKs vêm de `appnutrimirim/android/local.properties`, com preferência pela instalação local do Flutter 3.35.3 em `%TEMP%\nutrimirim-flutter-3.35.3`, quando disponível. Use `.\rodar.cmd -Verificar` para conferir a configuração sem iniciar o app.
 
 Dentro da pasta `appnutrimirim/`:
 
 ```bash
 flutter pub get
-flutter run
+flutter run -d chrome   # no Windows, o desktop não compila sem o Visual Studio
 flutter analyze
 flutter test
 ```
+
+Se o build web falhar procurando um pacote que saiu do `pubspec.yaml` (ex.: `share_plus`), rode `flutter clean` e depois `flutter pub get`.
 
 Testes das regras do Firestore (precisam de Node 24.12+ e Java 21), dentro da pasta `firebase/`:
 
 ```bash
 npm install
 npm test
+```
+
+Publicar as regras no Firebase, a partir da `develop` atualizada (precisa de `firebase login` com acesso ao projeto):
+
+```bash
+npx firebase deploy --only firestore:rules --project app-nutrimirim
 ```

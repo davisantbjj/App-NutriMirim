@@ -39,10 +39,17 @@ dependencies:
   firebase_core: ^5.1.0
   flutter_web_plugins:
     sdk: flutter
-  share_plus: ^12.0.2
   cloud_firestore: ^7.1.0
   # Fixo em 7.0.1: a 7.1.0 exige Flutter 3.44+, e o projeto roda no 3.35.3.
   firebase_auth: 7.0.1
+  pdf: ^3.12.0
+  printing: ^5.14.3
+  # Usado pelo `pdf`. Abaixo de 4.11: ela chama um método do `archive` que só
+  # existe em versões que exigem um Dart mais novo que o do Flutter 3.35.3.
+  image: ">=4.5.0 <4.11.0"
+  web: 1.1.0
+  connectivity_plus: ^7.3.2
+  shared_preferences: ^2.5.5
 
 dev_dependencies:
   flutter_test:

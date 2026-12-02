@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:appnutrimirim/data/models.dart';
+import 'package:appnutrimirim/repositories/firestore/offline.dart';
 import 'package:appnutrimirim/repositories/memoria/criancas_memoria.dart';
 import 'package:appnutrimirim/repositories/repositorios.dart';
 import 'package:appnutrimirim/routes.dart';
@@ -80,6 +81,9 @@ class _CadastroControlado extends CriancaRepositoryMemoria {
   _CadastroControlado(super.banco);
   Completer<void>? pendente;
   bool falhar = false;
+
+  /// Imita o Firestore sem rede: grava, mas o servidor não confirmou.
+  bool semRede = false;
   final ids = <String>[];
   String? unidade;
 
@@ -90,6 +94,7 @@ class _CadastroControlado extends CriancaRepositoryMemoria {
     if (pendente != null) await pendente!.future;
     if (falhar) throw const PermissaoNegada('Gravação recusada para teste.');
     await super.cadastrar(c, ubsId: ubsId);
+    if (semRede) gravacoesNaoConfirmadas.value++;
   }
 }
 
@@ -141,12 +146,28 @@ void main() {
     );
   }
 
+  testWidgets('erro do campo some ao corrigir, sem salvar de novo', (t) async {
+    await _abrir(
+      t,
+      CadastroCriancaScreen(repositorio: _CadastroControlado(banco)),
+    );
+    await _tocar(t, 'Salvar e Continuar');
+    expect(find.text('Campo obrigatório'), findsWidgets);
+    final antes = find.text('Campo obrigatório').evaluate().length;
+
+    await t.ensureVisible(campo('Nome completo'));
+    await t.enterText(campo('Nome completo'), 'Criança Teste');
+    await t.pump();
+    // Só o erro do nome sumiu; os outros campos vazios continuam marcados.
+    expect(find.text('Campo obrigatório').evaluate().length, antes - 1);
+  });
+
   testWidgets('cadastro aguarda confirmação e impede duplo envio', (t) async {
     final repo = _CadastroControlado(banco)..pendente = Completer<void>();
     await _abrir(t, CadastroCriancaScreen(repositorio: repo));
     await _cadastro(t);
     await _tocar(t, 'Salvar e Continuar');
-    expect(find.textContaining('Aguardando confirmação'), findsOneWidget);
+    expect(find.textContaining('Salvando. Sem internet'), findsOneWidget);
     expect(find.text('MEDIDAS'), findsNothing);
     expect(
       t
@@ -162,6 +183,21 @@ void main() {
     expect(banco.criancas, hasLength(1));
     expect(find.text('MEDIDAS'), findsOneWidget);
   });
+
+  testWidgets(
+    'sem rede, o cadastro segue na hora e avisa que ficou no aparelho',
+    (t) async {
+      addTearDown(() => gravacoesNaoConfirmadas.value = 0);
+      final repo = _CadastroControlado(banco)..semRede = true;
+      await _abrir(t, CadastroCriancaScreen(repositorio: repo));
+      await _cadastro(t);
+      await _tocar(t, 'Salvar e Continuar');
+      // Não espera o servidor: já abre o Registro de Medidas.
+      expect(find.text('MEDIDAS'), findsOneWidget);
+      expect(find.text(mensagemSalvoNoAparelho), findsOneWidget);
+      expect(banco.criancas, hasLength(1));
+    },
+  );
 
   testWidgets('falha mantém formulário e nova tentativa reutiliza o id', (
     t,
@@ -250,6 +286,9 @@ void main() {
         expect(a.desnutricao, isTrue);
         expect(a.situacao, Situacao.abaixo);
       }
+      // Salvar não navega: o "Ver resultado" aparece e o form trava.
+      expect(find.text('Salvar avaliação'), findsNothing);
+      await _tocar(t, 'Ver resultado');
       expect(find.text('RESULTADO'), findsOneWidget);
     });
   }

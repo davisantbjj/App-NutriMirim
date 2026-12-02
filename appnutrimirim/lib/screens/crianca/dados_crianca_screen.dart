@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
+import '../../data/oms_assets.dart';
 import '../../routes.dart';
+import '../../services/antropometria_oms.dart';
+import '../../services/zscore_avaliacao.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_palette.dart';
 import '../../widgets/bottom_nav.dart';
 import '../../widgets/common.dart';
 import '../../widgets/estado_assincrono.dart';
+import '../avaliacao/resultado_screen.dart';
 import '../../utils/formatters.dart';
 
 /// TELA 10 — Dados da criança.
 class DadosCriancaScreen extends StatelessWidget {
-  const DadosCriancaScreen({super.key});
+  const DadosCriancaScreen({super.key, this.carregarTabelas});
+
+  /// Tabelas da OMS para o z-score do card (por padrão os assets do app,
+  /// já carregados na Abertura).
+  final Future<TabelasOms> Function()? carregarTabelas;
 
   /// Sem argumento mostra a criança em destaque (`c0`); id inexistente mostra
   /// "Criança não encontrada".
@@ -26,6 +34,85 @@ class DadosCriancaScreen extends StatelessWidget {
         arg,
         c,
         avaliacoes.isEmpty ? null : avaliacoes.first,
+      ),
+    );
+  }
+
+  /// Card da última avaliação com idade, z-score e percentil de Peso/Idade
+  /// (o mesmo da 1ª aba da Curva). Sem as tabelas, sem nascimento ou com
+  /// medida a conferir, o z-score fica "—".
+  Widget _ultimaAvaliacao(
+    BuildContext context,
+    Crianca c,
+    Avaliacao ultima,
+    TabelasOms? tabelas,
+  ) {
+    final nascimento = c.nascimento;
+    final z = tabelas == null
+        ? null
+        : zScoreDaAvaliacao(tabelas, c, ultima, IndicadorOms.pesoIdade);
+    return LastEvaluationCard(
+      data: formatarData(ultima.data),
+      idade: nascimento == null
+          ? '—'
+          : formatarIdade(nascimento, hoje: ultima.data),
+      peso: formatarPeso(ultima.pesoKg),
+      zScore: z == null ? '—' : formatarDecimal(z, casas: 2),
+      percentil: z == null ? '—' : formatarPercentil(z),
+      situacao: ultima.situacao,
+      footer: Column(
+        children: [
+          Text(
+            'Z-score e percentil de Peso/Idade (OMS 2006).',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.cores.textoSecundario,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Margem lateral: o rodapé do cartão não tem padding próprio, e sem
+          // ela os botões encostavam/passavam da borda.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: _botaoCompacto,
+                    onPressed: () => abrirResultadoDaAvaliacao(
+                      context,
+                      ultima,
+                      crianca: c,
+                      carregarTabelas: carregarTabelas,
+                    ),
+                    icon: const Icon(Icons.assessment_outlined, size: 16),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Ver resultado'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: _botaoCompacto,
+                    onPressed: () => Navigator.pushNamed(
+                      context,
+                      Routes.historico,
+                      arguments: c.id,
+                    ),
+                    icon: const Icon(Icons.history, size: 16),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Ver histórico'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -101,24 +188,10 @@ class DadosCriancaScreen extends StatelessWidget {
               ),
             )
           else
-            LastEvaluationCard(
-              data: formatarData(ultima.data),
-              peso: formatarPeso(ultima.pesoKg),
-              situacao: ultima.situacao,
-              footer: TextButton(
-                onPressed: () => Navigator.pushNamed(
-                  context,
-                  Routes.historico,
-                  arguments: c.id,
-                ),
-                child: const Text(
-                  'Ver histórico',
-                  style: TextStyle(
-                    decoration: TextDecoration.underline,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
+            FutureBuilder<TabelasOms>(
+              future: (carregarTabelas ?? carregarTabelasOms)(),
+              builder: (context, tabelas) =>
+                  _ultimaAvaliacao(context, c, ultima, tabelas.data),
             ),
           const SizedBox(height: 18),
           _ArrowButton(
@@ -163,9 +236,8 @@ class DadosCriancaScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
+                      // Sem e-mail: o cadastro não pede e-mail do responsável.
                       _contato(context, Icons.phone_outlined, r.telefone),
-                      const SizedBox(height: 6),
-                      _contato(context, Icons.mail_outline, r.email),
                     ],
             ),
           ),
@@ -223,3 +295,12 @@ class _ArrowButton extends StatelessWidget {
     );
   }
 }
+
+/// Botões do cartão da última avaliação: mais baixos que o padrão (48dp)
+/// para não pesar no celular.
+final _botaoCompacto = OutlinedButton.styleFrom(
+  minimumSize: const Size.fromHeight(40),
+  padding: const EdgeInsets.symmetric(horizontal: 8),
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+);

@@ -1,3 +1,35 @@
+## [01/12/2026]
+
+### Adicionado
+- Uso offline em campo: cadastro e avaliação salvam sem internet, ficam no aparelho e são enviados quando a rede volta. O app avisa "Salvo no aparelho" e libera o "Ver resultado" na hora.
+- Faixa de conexão no topo de todas as telas ("Sem internet" e quantos registros aguardam envio) e selo "Pendente de envio" no Histórico.
+- Relatório da avaliação em PDF (logo, dados da criança, medidas, z-scores e classificação), aberto pela tela de impressão do sistema para salvar, imprimir ou compartilhar. Botões no Resultado e na Curva.
+- Histórico mostra quem fez cada avaliação ("Ana Souza · ACS"), e a avaliação grava o papel do autor (`profissionalPapel`).
+- Dados da criança mostram idade, z-score e percentil de Peso/Idade da última avaliação.
+- "Ver resultado" nas avaliações já salvas: no Histórico de cada criança (com "Corrigir" ao lado, e tocar no item também abre o resultado) e no cartão da última avaliação em Dados da criança. O resultado é recalculado a partir das medidas gravadas.
+- Perfil guarda no aparelho a data da última sincronização.
+- Testes das regras com o payload completo que o app envia, testes do Histórico agrupado, do relatório com edema e do "Ver resultado" de avaliação salva (539 testes do app e 84 das regras).
+
+### Modificado
+- Histórico geral agrupado por criança: um cartão por criança com a última avaliação e quantas ela tem. Tocar abre os Dados da criança, e o histórico completo fica em "Ver histórico".
+- Registro de medidas: o botão de PDF saiu da tela (fica no Resultado), e salvar não pula mais para o Resultado. Depois de salvar aparece o cartão "Avaliação salva" com "Ver resultado" e "Voltar aos dados da criança", e o formulário trava para não gravar a mesma avaliação duas vezes. Botões e cartões novos em tamanho compacto para o celular.
+- Rotas protegidas exigem login, inclusive quando abertas direto pelo endereço no navegador.
+- Regras do Firestore: o resumo da criança é conferido com a avaliação real (`ultimaAvaliacaoId`), e UBS desativada fica só para leitura (exceto para o master).
+- Formulários do Cadastro e do Registro de medidas revalidam cada campo ao ser editado depois da 1ª tentativa de salvar.
+- Login, Abertura e Início com as cores do tema e fonte de no mínimo 12 px. Gráfico da Curva com altura limitada em tela larga.
+- Pendências do projeto reunidas numa lista única no `CONTEXTO_IA.md`.
+- `README.md` e `CHANGELOG.md` atualizados com a semana de 01/12, e o README com os links da documentação.
+- Documentação da Unidade II: `docs/uso-de-ia.md` (prompts, erros da IA e bibliotecas), `docs/planejamento.md` (escopo, EAP e sprints) e `docs/fluxo-de-navegacao.md` (novos); casos de uso, diagrama de classes e mapeamento Dart ↔ Firestore atualizados.
+
+### Corrigido
+- Salvar e corrigir avaliação eram recusados pelo servidor ("O servidor recusou a operação"): as regras passavam do limite de 1000 expressões por requisição do Firestore. As regras foram enxugadas sem perder nenhuma conferência e publicadas.
+- Relatório em PDF com edema: a classificação geral agora é "Desnutrição aguda grave (edema bilateral)", como no Resultado (antes saía só pela estatura).
+- Sem internet, salvar travava a tela em "Salvando…".
+- No navegador, entrar logo depois de sair mostrava "Não foi possível carregar seu perfil".
+- Botão "Sincronizar" do Perfil restaurado.
+- Dados da criança: os botões "Ver resultado" e "Ver histórico" passavam da borda do cartão da última avaliação no celular.
+- Dados da criança: saiu o ícone de e-mail do responsável, que aparecia vazio porque o cadastro não pede e-mail.
+
 ## [25/11/2026]
 
 ### Adicionado

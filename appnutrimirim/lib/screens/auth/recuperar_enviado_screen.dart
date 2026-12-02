@@ -14,7 +14,10 @@ class RecuperarEnviadoScreen extends StatelessWidget {
       children: [
         const SizedBox(height: 16),
         Text(
-          'Enviamos um link de recuperação para o seu e-mail ou sms.',
+          // Não confirma se a conta existe (evita revelar quais e-mails
+          // têm conta), então a frase vale para os dois casos.
+          'Se houver uma conta com esse e-mail, enviamos um link para '
+          'criar uma nova senha. Confira também a caixa de spam.',
           textAlign: TextAlign.center,
           style: TextStyle(color: context.cores.textoSecundario, fontSize: 15),
         ),

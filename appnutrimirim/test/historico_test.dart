@@ -105,6 +105,70 @@ void main() {
     });
   });
 
+  group('Histórico geral agrupado por criança', () {
+    testWidgets('a mesma criança aparece uma vez, com a contagem', (t) async {
+      await _duasCriancas();
+      await _abrir(t);
+      expect(find.text('Ana Teste'), findsOneWidget);
+      expect(find.text('Bia Teste'), findsOneWidget);
+      expect(find.text('2 avaliações'), findsOneWidget);
+      expect(find.text('1 avaliação'), findsOneWidget);
+    });
+
+    testWidgets('mostra a última avaliação de cada criança', (t) async {
+      await _duasCriancas();
+      await _abrir(t);
+      expect(find.text('Última: 20/06/2026'), findsOneWidget);
+      expect(find.text('Peso: 8,9 kg  |  Altura: 76 cm'), findsOneWidget);
+      expect(find.text(Situacao.abaixo.label), findsOneWidget);
+      expect(find.text('Última: 10/03/2026'), findsNothing);
+    });
+
+    testWidgets('ordena pela avaliação mais recente de cada criança', (
+      t,
+    ) async {
+      await _duasCriancas();
+      await _abrir(t);
+      // Ana: última em 20/06; Bia: 02/05.
+      expect(
+        t.getTopLeft(find.text('Ana Teste')).dy,
+        lessThan(t.getTopLeft(find.text('Bia Teste')).dy),
+      );
+    });
+
+    testWidgets('tocar abre os dados da criança e, de lá, o histórico dela', (
+      t,
+    ) async {
+      await _duasCriancas();
+      await _abrir(t);
+      await t.tap(find.text('Ana Teste'));
+      await t.pumpAndSettle();
+      expect(find.text('Dados da criança'), findsOneWidget);
+      expect(find.text('Bia Teste'), findsNothing);
+      final botao = find.text('Ver histórico');
+      await t.ensureVisible(botao);
+      await t.tap(botao);
+      await t.pumpAndSettle();
+      expect(find.text('Ana Teste'), findsNWidgets(2));
+      expect(find.text('Bia Teste'), findsNothing);
+      expect(find.text('20/06/2026'), findsOneWidget);
+      expect(find.text('10/03/2026'), findsOneWidget);
+    });
+
+    test('agruparPorCrianca ordena dentro e entre os grupos', () {
+      final g = agruparPorCrianca([
+        _avaliacao('b1', DateTime(2026, 5, 2)),
+        _avaliacao('a1', DateTime(2026, 3, 10)),
+        _avaliacao('a1', DateTime(2026, 6, 20)),
+      ]);
+      expect(g.map((x) => x.first.criancaId), ['a1', 'b1']);
+      expect(g.first.map((a) => a.data), [
+        DateTime(2026, 6, 20),
+        DateTime(2026, 3, 10),
+      ]);
+    });
+  });
+
   group('Histórico de uma criança', () {
     testWidgets('pelo id, mostra só as avaliações dela', (t) async {
       await _duasCriancas();
@@ -171,14 +235,14 @@ void main() {
       expect(find.text(Situacao.normal.label), findsOneWidget);
     });
 
-    testWidgets('tocar no item abre os dados da criança certa', (t) async {
+    testWidgets('cada item tem "Ver resultado" e "Corrigir"', (t) async {
       await _duasCriancas();
-      await _abrir(t);
-      await t.tap(find.text('Bia Teste'));
+      await _abrir(t, args: 'b1');
+      expect(find.text('Ver resultado'), findsOneWidget);
+      expect(find.text('Corrigir'), findsOneWidget);
+      await t.tap(find.text('Corrigir'));
       await t.pumpAndSettle();
-      expect(find.text('Dados da criança'), findsOneWidget);
-      expect(find.text('Bia Teste'), findsOneWidget);
-      expect(find.text('Ana Teste'), findsNothing);
+      expect(find.textContaining('Conferência das medidas'), findsOneWidget);
     });
 
     testWidgets('criança inexistente não quebra a lista', (t) async {
@@ -190,9 +254,61 @@ void main() {
       );
       banco.criancas.remove('a1');
       await _abrir(t);
-      expect(find.text('10/03/2026'), findsOneWidget);
+      expect(find.text('Última: 10/03/2026'), findsOneWidget);
       expect(find.text('Ana Teste'), findsNothing);
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('mostra quem fez a avaliação e o papel', (t) async {
+      Repositorios.usarMemoria(
+        comMock: false,
+        usuario: const UsuarioAtual(
+          uid: 'u1',
+          nome: 'Ana Souza',
+          papel: PapelProfissional.acs,
+        ),
+      );
+      await Repositorios.criancas.cadastrar(_crianca('a1', 'Ana Teste'));
+      await Repositorios.avaliacoes.registrar(
+        _avaliacao('a1', DateTime(2026, 3, 10)),
+      );
+      await _abrir(t, args: 'a1');
+      expect(find.text('Ana Souza · ACS'), findsOneWidget);
+      expect(find.text('Pendente de envio'), findsNothing);
+    });
+
+    testWidgets('avaliação ainda não enviada mostra "Pendente de envio"', (
+      t,
+    ) async {
+      final banco = Repositorios.usarMemoria(comMock: false);
+      await Repositorios.criancas.cadastrar(_crianca('a1', 'Ana Teste'));
+      final a = await Repositorios.avaliacoes.registrar(
+        _avaliacao('a1', DateTime(2026, 3, 10)),
+      );
+      // Como o Firestore marca (hasPendingWrites) sem rede.
+      banco.avaliacoes[a.id] = banco.avaliacoes[a.id]!.copyWith(
+        pendenteEnvio: true,
+      );
+      await _abrir(t);
+      expect(find.text('Pendente de envio'), findsOneWidget);
+    });
+
+    test('autor sem papel (avaliação antiga) mostra só o nome', () {
+      final a = _avaliacao('a1', DateTime(2026, 3, 10));
+      expect(autorDaAvaliacao(a), isNull);
+      expect(
+        autorDaAvaliacao(a.copyWith(profissionalNome: 'Bruno Teste')),
+        'Bruno Teste',
+      );
+      expect(
+        autorDaAvaliacao(
+          a.copyWith(
+            profissionalNome: 'Bruno Teste',
+            profissionalPapel: PapelProfissional.medico,
+          ),
+        ),
+        'Bruno Teste · Médico(a)',
+      );
     });
   });
 }

@@ -6,6 +6,8 @@ library;
 import '../data/models.dart';
 import 'antropometria_oms.dart';
 import 'classificacao.dart';
+import 'relatorio_avaliacao.dart';
+import 'zscore_avaliacao.dart';
 
 /// Indicador que não entrou na classificação, com o motivo (edema, posição
 /// inadequada, fora da tabela).
@@ -27,6 +29,7 @@ class ResultadoNutricional {
     required this.alerta,
     this.idadeMeses,
     this.medidaUsadaCm,
+    this.relatorio,
   });
 
   /// [Crianca.id], para abrir a Curva da mesma criança.
@@ -43,6 +46,10 @@ class ResultadoNutricional {
   /// Nulo quando o profissional deve definir a data (sem nascimento).
   final DateTime? retorno;
   final AlertaEncaminhamento? alerta;
+
+  /// Relatório em PDF da avaliação (RF10), para o botão "Gerar relatório"
+  /// da tela 07. Nulo quando não foi possível montá-lo (sem nascimento).
+  final RelatorioAvaliacao? relatorio;
 }
 
 /// Mesma ordem e mesmo significado dos dois enums.
@@ -65,6 +72,7 @@ ResultadoNutricional? montarResultadoNutricional({
   required DateTime dataAvaliacao,
   required DateTime? nascimento,
   required bool edema,
+  RelatorioAvaliacao? relatorio,
 }) {
   if (validacao.erros.isNotEmpty || validacao.precisaConferencia) return null;
 
@@ -100,6 +108,7 @@ ResultadoNutricional? montarResultadoNutricional({
       nascimento: nascimento,
     ),
     alerta: alertaEncaminhamento(classificacao),
+    relatorio: relatorio,
   );
 }
 
@@ -112,3 +121,43 @@ Situacao situacaoDe(Gravidade gravidade, Desvio desvio) => switch (gravidade) {
   Gravidade.risco || Gravidade.grave =>
     desvio == Desvio.excesso ? Situacao.risco : Situacao.abaixo,
 };
+
+/// Resultado de uma avaliação já salva, para reabrir a tela 07 pelo
+/// Histórico ou pelos Dados da criança. Recalcula pelas [tabelas] com as
+/// medidas, a posição e o edema gravados. Nulo sem nascimento ou quando a
+/// avaliação não tem o que classificar.
+ResultadoNutricional? resultadoDaAvaliacao(
+  TabelasOms tabelas,
+  Crianca crianca,
+  Avaliacao a,
+) {
+  final nascimento = crianca.nascimento;
+  if (nascimento == null) return null;
+  final edema = a.edema ?? false;
+  final validacao = tabelas.validar(
+    sexo: crianca.sexo == Sexo.feminino ? SexoOms.feminino : SexoOms.masculino,
+    nascimento: nascimento,
+    medicao: a.data,
+    hoje: a.data,
+    pesoKg: a.pesoKg,
+    alturaCm: a.alturaCm,
+    posicao: posicaoDaAvaliacao(a, idadeDias: idadeEmDias(nascimento, a.data)),
+    edema: edema,
+  );
+  return montarResultadoNutricional(
+    criancaId: crianca.id,
+    validacao: validacao,
+    dataAvaliacao: a.data,
+    nascimento: nascimento,
+    edema: edema,
+    relatorio: montarRelatorioAvaliacao(
+      crianca: crianca,
+      nascimento: nascimento,
+      dataAvaliacao: a.data,
+      validacao: validacao,
+      pesoKg: a.pesoKg,
+      alturaCm: a.alturaCm,
+      edema: edema,
+    ),
+  );
+}

@@ -77,7 +77,6 @@ void main() {
   Future<void> abrir(
     WidgetTester t, {
     Future<TabelasOms> Function()? carregar,
-    Future<void> Function(String texto)? compartilhar,
   }) async {
     t.view.physicalSize = const Size(800, 1400);
     t.view.devicePixelRatio = 1;
@@ -88,7 +87,6 @@ void main() {
         home: RegistroMedidasScreen(
           crianca: criancaTeste(),
           carregarTabelas: carregar ?? () async => tabelas,
-          compartilharTexto: compartilhar,
         ),
       ),
     );
@@ -125,24 +123,13 @@ void main() {
     await t.pump();
     expect(find.text('Validação OMS'), findsNothing);
   });
-  testWidgets('compartilha relatório com dados, z-scores e classificação', (
-    t,
-  ) async {
-    String? relatorio;
-    await abrir(t, compartilhar: (texto) async => relatorio = texto);
+  testWidgets('antes de salvar não há PDF nem "Ver resultado"', (t) async {
+    await abrir(t);
     await preencher(t);
     await validar(t);
-
-    await t.ensureVisible(find.text('Compartilhar relatório'));
-    await t.tap(find.text('Compartilhar relatório'));
-    await t.pumpAndSettle();
-
-    expect(relatorio, contains('Criança: Criança teste'));
-    expect(relatorio, contains('Data de nascimento:'));
-    expect(relatorio, matches(RegExp(r'Data da avaliação: \d{2}/\d{2}/\d{4}')));
-    expect(relatorio, contains('Classificação geral'));
-    expect(relatorio, contains('Peso para idade: z ='));
-    expect(relatorio, contains('Confira os dados antes de compartilhar.'));
+    expect(find.text('Salvar avaliação'), findsOneWidget);
+    expect(find.text('Gerar relatório (PDF)'), findsNothing);
+    expect(find.text('Ver resultado'), findsNothing);
   });
   testWidgets('peso extremo pede conferência e preserva a medida digitada', (
     t,

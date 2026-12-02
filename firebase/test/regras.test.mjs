@@ -10,7 +10,7 @@ import {
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
 import {
-  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch,
+  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, writeBatch,
   collection, collectionGroup, query, where, serverTimestamp, Timestamp,
 } from 'firebase/firestore';
 
@@ -482,11 +482,92 @@ describe('criancas', () => {
 
   it('atualiza só o resumo da última avaliação, sem motivo', async () => {
     const ref = doc(db('pedro'), 'criancas/cA');
-    const resumo = { ultimaSituacao: 'risco', ultimaAvaliacaoEm: Timestamp.now(), atualizadoEm: serverTimestamp() };
+    const resumo = {
+      ultimaSituacao: 'normal', ultimaAvaliacaoEm: DATA, ultimaAvaliacaoId: 'recente',
+      atualizadoEm: serverTimestamp(),
+    };
     await assertSucceeds(updateDoc(ref, resumo));
     await assertFails(updateDoc(ref, { ...resumo, nome: 'Outro Nome' }));
     await assertFails(updateDoc(ref, { ...resumo, ultimaSituacao: 'otima' }));
     await assertFails(updateDoc(doc(db('bia'), 'criancas/cA'), resumo));
+  });
+});
+
+// =====================================================================
+describe('criancas: resumo da última avaliação não é forjável', () => {
+  const ref = (uid = 'pedro', id = 'cA') => doc(db(uid), 'criancas', id);
+  const resumo = (extra = {}) => ({
+    ultimaSituacao: 'normal', ultimaAvaliacaoEm: DATA, ultimaAvaliacaoId: 'recente',
+    atualizadoEm: serverTimestamp(), ...extra,
+  });
+  // Resumo atual de cA apontando para uma avaliação 'risco' mais nova que DATA.
+  const NOVA = Timestamp.fromDate(new Date('2026-03-10T12:00:00Z'));
+  async function semearResumoRisco() {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      await setDoc(doc(d, 'avaliacoes/grave'),
+        { ...avaliacaoBase('ubsA', 'cA', 'pedro', minutosAtras(30)), data: NOVA, situacao: 'risco' });
+      await updateDoc(doc(d, 'criancas/cA'),
+        { ultimaSituacao: 'risco', ultimaAvaliacaoEm: NOVA, ultimaAvaliacaoId: 'grave' });
+    });
+  }
+
+  it('não grava resumo sem avaliação correspondente', async () => {
+    const { ultimaAvaliacaoId, ...semId } = resumo();
+    await assertFails(updateDoc(ref(), semId));
+    await assertFails(updateDoc(ref(), resumo({ ultimaAvaliacaoId: 'inexistente' })));
+  });
+
+  it('não copia situação nem data diferentes das da avaliação', async () => {
+    await assertFails(updateDoc(ref(), resumo({ ultimaSituacao: 'risco' })));
+    await assertFails(updateDoc(ref(), resumo({ ultimaAvaliacaoEm: Timestamp.now() })));
+  });
+
+  it('não aponta para avaliação de outra criança ou excluída', async () => {
+    await assertFails(updateDoc(ref('carlos', 'cA'), resumo({ ultimaAvaliacaoId: 'deB' })));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'avaliacoes/antiga'), { excluida: true, motivoExclusao: 'Teste' });
+    });
+    await assertFails(updateDoc(ref(), resumo({ ultimaAvaliacaoId: 'antiga' })));
+  });
+
+  it('não volta para uma avaliação mais antiga enquanto a atual vale', async () => {
+    await semearResumoRisco();
+    await assertFails(updateDoc(ref(), resumo()));
+    await assertFails(updateDoc(ref(), {
+      ultimaSituacao: deleteField(), ultimaAvaliacaoEm: deleteField(),
+      ultimaAvaliacaoId: deleteField(), atualizadoEm: serverTimestamp(),
+    }));
+    // Reapontar para a mesma avaliação continua permitido.
+    await assertSucceeds(updateDoc(ref(),
+      resumo({ ultimaSituacao: 'risco', ultimaAvaliacaoEm: NOVA, ultimaAvaliacaoId: 'grave' })));
+  });
+
+  it('volta para a anterior quando a atual é excluída no app', async () => {
+    await semearResumoRisco();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'avaliacoes/grave'), { excluida: true, motivoExclusao: 'Teste' });
+    });
+    await assertSucceeds(updateDoc(ref(), resumo()));
+  });
+
+  it('apaga o resumo só quando a avaliação apontada não vale mais', async () => {
+    const apagar = {
+      ultimaSituacao: deleteField(), ultimaAvaliacaoEm: deleteField(),
+      ultimaAvaliacaoId: deleteField(), atualizadoEm: serverTimestamp(),
+    };
+    await semearResumoRisco();
+    await assertFails(updateDoc(ref(), apagar));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'avaliacoes/grave'), { excluida: true, motivoExclusao: 'Teste' });
+    });
+    await assertSucceeds(updateDoc(ref(), apagar));
+  });
+
+  it('a edição da criança (com motivo e log) não mexe no resumo', async () => {
+    await semearResumoRisco();
+    await assertFails(editarCrianca('pedro', 'cA', { ultimaSituacao: 'normal' }));
+    await assertSucceeds(editarCrianca('pedro', 'cA'));
   });
 });
 
@@ -508,10 +589,43 @@ describe('avaliacoes', () => {
   it('cria a avaliação e atualiza o resumo da criança no mesmo lote', async () => {
     const d = db('ana');
     const b = writeBatch(d);
-    b.set(doc(d, 'avaliacoes/n1'), novaAvaliacao('ubsA', 'cA', 'ana'));
-    b.update(doc(d, 'criancas/cA'),
-      { ultimaSituacao: 'atencao', ultimaAvaliacaoEm: Timestamp.now(), atualizadoEm: serverTimestamp() });
+    const aval = novaAvaliacao('ubsA', 'cA', 'ana');
+    b.set(doc(d, 'avaliacoes/n1'), aval);
+    b.update(doc(d, 'criancas/cA'), {
+      ultimaSituacao: 'atencao', ultimaAvaliacaoEm: aval.data, ultimaAvaliacaoId: 'n1',
+      atualizadoEm: serverTimestamp(),
+    });
     await assertSucceeds(b.commit());
+  });
+
+  // Mesmo lote, com todos os campos que o app envia (avaliacoes_firestore.dart).
+  // Antes, a regra da criança revalidava o documento inteiro e o lote passava
+  // do limite de 1000 expressões por requisição.
+  it('cria com o payload completo do app e o resumo no mesmo lote', async () => {
+    const d = db('ana');
+    const b = writeBatch(d);
+    const aval = novaAvaliacao('ubsA', 'cA', 'ana', {
+      profissionalPapel: 'acs', microarea: '01', tipoMedida: 'em_pe',
+      edema: false, retornoSugerido: '2027-01-01',
+    });
+    b.set(doc(d, 'avaliacoes/n1'), aval);
+    b.update(doc(d, 'criancas/cA'), {
+      ultimaSituacao: 'atencao', ultimaAvaliacaoEm: aval.data, ultimaAvaliacaoId: 'n1',
+      atualizadoEm: serverTimestamp(),
+    });
+    await assertSucceeds(b.commit());
+  });
+
+  it('não grava no mesmo lote um resumo diferente da avaliação criada', async () => {
+    const d = db('ana');
+    const b = writeBatch(d);
+    const aval = novaAvaliacao('ubsA', 'cA', 'ana');
+    b.set(doc(d, 'avaliacoes/n1'), aval);
+    b.update(doc(d, 'criancas/cA'), {
+      ultimaSituacao: 'normal', ultimaAvaliacaoEm: aval.data, ultimaAvaliacaoId: 'n1',
+      atualizadoEm: serverTimestamp(),
+    });
+    await assertFails(b.commit());
   });
 
   it('não cria com UBS fora da lista, criança alheia, autor ou nome falso', async () => {
@@ -521,6 +635,42 @@ describe('avaliacoes', () => {
     await assertFails(setDoc(ref('n3'), novaAvaliacao('ubsA', 'cA', 'ana')));
     await assertFails(setDoc(ref('n4'), novaAvaliacao('ubsA', 'inexistente', 'pedro')));
     await assertFails(setDoc(ref('n5'), novaAvaliacao('ubsA', 'cA', 'pedro', { profissionalNome: 'Outra Pessoa' })));
+  });
+
+  it('grava o papel do autor só se for o do perfil, e ele não muda', async () => {
+    const ref = (id) => doc(db('pedro'), 'avaliacoes', id);
+    await assertSucceeds(setDoc(ref('p1'), novaAvaliacao('ubsA', 'cA', 'pedro', { profissionalPapel: 'medico' })));
+    await assertFails(setDoc(ref('p2'), novaAvaliacao('ubsA', 'cA', 'pedro', { profissionalPapel: 'master' })));
+    await assertFails(setDoc(ref('p3'), novaAvaliacao('ubsA', 'cA', 'pedro', { profissionalPapel: 'chefe' })));
+    // Sem o campo continua valendo (avaliações antigas e versões antigas do app).
+    await assertSucceeds(setDoc(ref('p4'), novaAvaliacao('ubsA', 'cA', 'pedro')));
+    await assertFails(corrigirAval('pedro', 'recente', { profissionalPapel: 'nutricionista' }));
+    // O master grava o próprio papel.
+    await assertSucceeds(setDoc(doc(db('mestre'), 'avaliacoes/p5'),
+      novaAvaliacao('ubsA', 'cA', 'mestre', { profissionalPapel: 'master' })));
+  });
+
+  it('corrige avaliação que já tem o papel, sem poder trocá-lo', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'avaliacoes/comPapel'),
+        { ...avaliacaoBase('ubsA', 'cA', 'pedro', minutosAtras(5)), profissionalPapel: 'medico' });
+    });
+    await assertFails(corrigirAval('pedro', 'comPapel', { profissionalPapel: 'acs' }));
+    await assertSucceeds(corrigirAval('pedro', 'comPapel'));
+  });
+
+  // Correção + log de uma avaliação com todos os campos que o app grava.
+  // Antes, o update revalidava a avaliação inteira e o lote passava do
+  // limite de 1000 expressões por requisição.
+  it('corrige avaliação com o payload completo do app', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'avaliacoes/completa'), {
+        ...avaliacaoBase('ubsA', 'cA', 'pedro', minutosAtras(5)),
+        profissionalPapel: 'medico', microarea: '01', tipoMedida: 'em_pe',
+        edema: false, retornoSugerido: '2027-01-01',
+      });
+    });
+    await assertSucceeds(corrigirAval('pedro', 'completa', {}, { edemaAnterior: false }));
   });
 
   it('não cria para criança inativa nem em UBS inativa', async () => {
@@ -696,5 +846,43 @@ describe('profissional inativo', () => {
     await assertFails(setDoc(doc(d, 'criancas/nova'), novaCrianca('ubsA', 'ines')));
     await assertFails(setDoc(doc(d, 'avaliacoes/nova'), novaAvaliacao('ubsA', 'cA', 'ines')));
     await assertFails(updateDoc(doc(d, 'profissionais/ines'), { microarea: '09' }));
+  });
+});
+
+// =====================================================================
+describe('UBS desativada: só leitura, exceto para o master', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'avaliacoes/deX'),
+        avaliacaoBase('ubsX', 'cX', 'xavier', minutosAtras(5)));
+    });
+  });
+
+  it('o profissional da UBS continua lendo', async () => {
+    await assertSucceeds(getDoc(doc(db('xavier'), 'criancas/cX')));
+    await assertSucceeds(getDoc(doc(db('xavier'), 'avaliacoes/deX')));
+  });
+
+  it('o profissional não edita nem desativa a criança', async () => {
+    await assertFails(editarCrianca('xavier', 'cX'));
+    await assertFails(editarCrianca('xavier', 'cX', { ativa: false }));
+  });
+
+  it('o autor não corrige nem exclui a avaliação, mesmo dentro dos 15 min', async () => {
+    await assertFails(corrigirAval('xavier', 'deX'));
+    await assertFails(corrigirAval('xavier', 'deX',
+      { excluida: true, motivoExclusao: 'Registro duplicado' }, { acao: 'exclusao' }));
+  });
+
+  it('o profissional não regrava o resumo da criança', async () => {
+    await assertFails(updateDoc(doc(db('xavier'), 'criancas/cX'), {
+      ultimaSituacao: 'normal', ultimaAvaliacaoEm: DATA, ultimaAvaliacaoId: 'deX',
+      atualizadoEm: serverTimestamp(),
+    }));
+  });
+
+  it('o master edita a criança e corrige a avaliação', async () => {
+    await assertSucceeds(editarCrianca('mestre', 'cX'));
+    await assertSucceeds(corrigirAval('mestre', 'deX'));
   });
 });
