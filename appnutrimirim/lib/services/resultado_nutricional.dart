@@ -6,6 +6,7 @@ library;
 import '../data/models.dart';
 import 'antropometria_oms.dart';
 import 'classificacao.dart';
+import 'relatorio_avaliacao.dart';
 
 /// Indicador que não entrou na classificação, com o motivo (edema, posição
 /// inadequada, fora da tabela).
@@ -27,6 +28,7 @@ class ResultadoNutricional {
     required this.alerta,
     this.idadeMeses,
     this.medidaUsadaCm,
+    this.relatorio,
   });
 
   /// [Crianca.id], para abrir a Curva da mesma criança.
@@ -43,6 +45,10 @@ class ResultadoNutricional {
   /// Nulo quando o profissional deve definir a data (sem nascimento).
   final DateTime? retorno;
   final AlertaEncaminhamento? alerta;
+
+  /// Relatório em PDF da avaliação (RF10), para o botão "Gerar relatório"
+  /// da tela 07. Nulo quando não foi possível montá-lo (sem nascimento).
+  final RelatorioAvaliacao? relatorio;
 }
 
 /// Mesma ordem e mesmo significado dos dois enums.
@@ -65,6 +71,7 @@ ResultadoNutricional? montarResultadoNutricional({
   required DateTime dataAvaliacao,
   required DateTime? nascimento,
   required bool edema,
+  RelatorioAvaliacao? relatorio,
 }) {
   if (validacao.erros.isNotEmpty || validacao.precisaConferencia) return null;
 
@@ -100,6 +107,7 @@ ResultadoNutricional? montarResultadoNutricional({
       nascimento: nascimento,
     ),
     alerta: alertaEncaminhamento(classificacao),
+    relatorio: relatorio,
   );
 }
 
